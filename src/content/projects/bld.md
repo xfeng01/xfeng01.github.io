@@ -1,7 +1,7 @@
 ---
 title: "Denoising Blocks, Not Tokens: Efficient Compressed Continuous Diffusion with Branching Token Realization"
 authors: ["Xinsong Feng", "Peng Du", "Zhizhuo Yang", "Daniel M. Bikel", "Jiayun Wang", "Haipeng Chen"]
-pub: "Submitted to ICLR 2027"
+pub: "ICLR 2027"
 image: "/bld.svg"
 date: 2026-10-07
 description: "We introduce Branching Latent Diffusion (BLD), which compresses 1024 tokens into 64 block latents and reconstructs text through parallel autoregressive branches, achieving over 6× higher throughput than both ELF-L and the AR baseline in same-GPU evaluations."

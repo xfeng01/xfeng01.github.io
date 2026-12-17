@@ -1,7 +1,7 @@
 ---
 title: "DELA: Learning Controllable Edits for Diffusion Language Models"
 authors: ["Xinsong Feng", "Chenan Wang", "Leshu Tang", "Johnny Liu", "Dong Li", "Da Li", "Haipeng Chen"]
-pub: "Submitted to ICLR 2027"
+pub: "arXiv 2026"
 image: "/dela.png"
 date: 2026-09-26
 description: "We introduce Diffusion Editing Language Adapter (DELA), a plug-in edit controller that separates draft-level control from token-level denoising in frozen diffusion language models. Explicit INSERT, DELETE, REMASK, and STOP actions enable controllable variable-length refinement, with cache-friendly drafting followed by targeted global edits."

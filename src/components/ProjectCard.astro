@@ -14,8 +14,8 @@ const yourName = "Xinsong Feng";
 const pageExternal = Boolean(page?.startsWith('http'));
 const { Content } = await project.render();
 
-// Papers still under review get a muted venue badge; accepted ones get the accent color
-const isPending = /^submitted/i.test(pub);
+// Papers under review or only on arXiv get a muted venue badge; accepted ones get the accent color
+const isPending = /^(submitted|arxiv)/i.test(pub);
 
 const links = [
   { label: 'Page', href: page, external: pageExternal },
