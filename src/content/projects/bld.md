@@ -4,7 +4,7 @@ authors: ["Xinsong Feng", "Peng Du", "Zhizhuo Yang", "Daniel M. Bikel", "Jiayun 
 pub: "ICLR 2027"
 image: "/bld.svg"
 date: 2026-10-07
-description: "We introduce Branching Latent Diffusion (BLD), which compresses 1024 tokens into 64 block latents and reconstructs text through parallel autoregressive branches, achieving over 6× higher throughput than both ELF-L and the AR baseline in same-GPU evaluations."
+description: "We introduce Branching Latent Diffusion (BLD), which compresses 1024 tokens into 64 block latents and reconstructs text through parallel autoregressive branches, achieving 27× higher peak throughput than ELF-L and 11× higher than the AR baseline on the same GPU."
 paper: "https://arxiv.org/abs/2610.09311"
 page: "/bld"
 blog: "/bld#posts"
