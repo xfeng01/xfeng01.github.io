@@ -1,0 +1,275 @@
+---
+// Connected scatter for a one-parameter trade-off (e.g. compression ratio, group size).
+// One series: points in a fixed order joined by a hairline, the chosen point emphasised,
+// identity labels on the points, values in a hover/focus tooltip, and a table view below.
+interface Point {
+  label: string; // identity label drawn next to the point, e.g. "16×"
+  x: number;
+  y: number;
+  tip: string[]; // tooltip lines; the first is the headline value
+  chosen?: boolean;
+  dx?: number; // label offset from the point, in SVG units
+  dy?: number;
+  anchor?: 'start' | 'middle' | 'end';
+}
+
+interface Props {
+  title: string;
+  xLabel: string;
+  yLabel: string;
+  xDomain: [number, number];
+  yDomain: [number, number];
+  xTicks: number[];
+  yTicks: number[];
+  points: Point[];
+  yFormat?: (v: number) => string;
+  xFormat?: (v: number) => string;
+}
+
+const props = Astro.props as Props;
+const { title, xLabel, yLabel, xDomain, yDomain, xTicks, yTicks, points } = props;
+const xFormat = props.xFormat ?? ((v: number) => String(v));
+const yFormat = props.yFormat ?? ((v: number) => v.toFixed(2));
+
+const W = 420;
+const H = 268;
+const m = { top: 14, right: 18, bottom: 44, left: 48 };
+const pw = W - m.left - m.right;
+const ph = H - m.top - m.bottom;
+const sx = (x: number) => m.left + ((x - xDomain[0]) / (xDomain[1] - xDomain[0])) * pw;
+const sy = (y: number) => m.top + (1 - (y - yDomain[0]) / (yDomain[1] - yDomain[0])) * ph;
+const path = points.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+---
+
+<figure class="tc" data-tc>
+  <figcaption class="tc-title">{title}</figcaption>
+  <div class="tc-plot">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+      {yTicks.map((t) => (
+        <g>
+          <line class="tc-grid" x1={m.left} x2={W - m.right} y1={sy(t)} y2={sy(t)} />
+          <text class="tc-tick" x={m.left - 8} y={sy(t)} text-anchor="end" dominant-baseline="middle">{yFormat(t)}</text>
+        </g>
+      ))}
+      <line class="tc-axis" x1={m.left} x2={W - m.right} y1={m.top + ph} y2={m.top + ph} />
+      {xTicks.map((t) => (
+        <text class="tc-tick" x={sx(t)} y={m.top + ph + 16} text-anchor="middle">{xFormat(t)}</text>
+      ))}
+      <text class="tc-axis-label" x={m.left + pw / 2} y={H - 6} text-anchor="middle">{xLabel}</text>
+      <text class="tc-axis-label" transform={`translate(13 ${m.top + ph / 2}) rotate(-90)`} text-anchor="middle">{yLabel}</text>
+
+      <path class="tc-line" d={path} />
+      {points.map((p) => (
+        <g class:list={['tc-pt', { 'is-chosen': p.chosen }]} tabindex="0" data-tip={JSON.stringify(p.tip)} aria-label={`${p.label}: ${p.tip.join(', ')}`}>
+          <circle class="tc-hit" cx={sx(p.x)} cy={sy(p.y)} r="14" />
+          <circle class="tc-dot" cx={sx(p.x)} cy={sy(p.y)} r={p.chosen ? 6.5 : 4.5} />
+          <text
+            class="tc-label"
+            x={sx(p.x) + (p.dx ?? 0)}
+            y={sy(p.y) + (p.dy ?? -11)}
+            text-anchor={p.anchor ?? 'middle'}
+          >{p.label}</text>
+        </g>
+      ))}
+    </svg>
+    <div class="tc-tip" data-tc-tip hidden></div>
+  </div>
+  <details class="tc-table">
+    <summary>Show table</summary>
+    <div class="tc-table-scroll"><slot /></div>
+  </details>
+</figure>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tc]').forEach((fig) => {
+    const plot = fig.querySelector<HTMLElement>('.tc-plot')!;
+    const tip = fig.querySelector<HTMLElement>('[data-tc-tip]')!;
+    const show = (pt: SVGGElement) => {
+      const lines = JSON.parse(pt.dataset.tip ?? '[]') as string[];
+      tip.replaceChildren(
+        ...lines.map((line, i) => {
+          const el = document.createElement('div');
+          el.className = i === 0 ? 'tc-tip-value' : 'tc-tip-line';
+          el.textContent = line;
+          return el;
+        }),
+      );
+      const dot = pt.querySelector('.tc-dot')!.getBoundingClientRect();
+      const box = plot.getBoundingClientRect();
+      tip.hidden = false;
+      const left = Math.min(Math.max(dot.left - box.left + dot.width / 2 - tip.offsetWidth / 2, 0), box.width - tip.offsetWidth);
+      const top = dot.top - box.top - tip.offsetHeight - 10;
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top < 0 ? dot.bottom - box.top + 10 : top}px`;
+      pt.classList.add('is-hover');
+    };
+    const hide = (pt: SVGGElement) => {
+      tip.hidden = true;
+      pt.classList.remove('is-hover');
+    };
+    fig.querySelectorAll<SVGGElement>('.tc-pt').forEach((pt) => {
+      pt.addEventListener('pointerenter', () => show(pt));
+      pt.addEventListener('pointerleave', () => hide(pt));
+      pt.addEventListener('focus', () => show(pt));
+      pt.addEventListener('blur', () => hide(pt));
+    });
+  });
+</script>
+
+<style>
+  .tc {
+    --series: #257de0;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #ececec;
+    margin: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.6rem;
+    background: #fff;
+    padding: 0.85rem 0.9rem 0.6rem;
+  }
+
+  .tc-title {
+    margin-bottom: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .tc-plot {
+    position: relative;
+  }
+
+  .tc svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .tc-grid {
+    stroke: var(--grid);
+    stroke-width: 1;
+  }
+
+  .tc-axis {
+    stroke: #d4d4d4;
+    stroke-width: 1;
+  }
+
+  .tc-tick {
+    font-size: 10.5px;
+    fill: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tc-axis-label {
+    font-size: 11px;
+    fill: var(--text-secondary);
+  }
+
+  .tc-line {
+    fill: none;
+    stroke: #c9cfd8;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .tc-hit {
+    fill: transparent;
+  }
+
+  .tc-dot {
+    fill: var(--series);
+    stroke: #fff;
+    stroke-width: 2;
+    transition: r 0.15s ease;
+  }
+
+  .tc-pt {
+    cursor: default;
+    outline: none;
+  }
+
+  .tc-pt.is-hover .tc-dot,
+  .tc-pt:focus-visible .tc-dot {
+    stroke: var(--series);
+    stroke-width: 3;
+    stroke-opacity: 0.35;
+  }
+
+  .tc-label {
+    font-size: 11px;
+    fill: var(--text-secondary);
+  }
+
+  .tc-pt.is-chosen .tc-label {
+    font-weight: 700;
+    fill: var(--text-primary);
+  }
+
+  .tc-tip {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    min-width: 9rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.4rem;
+    background: #fff;
+    padding: 0.4rem 0.55rem;
+    box-shadow: 0 4px 12px rgb(15 23 42 / 0.1);
+  }
+
+  .tc-tip :global(.tc-tip-value) {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .tc-tip :global(.tc-tip-line) {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .tc-table {
+    margin-top: 0.3rem;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+  }
+
+  .tc-table-scroll {
+    overflow-x: auto;
+  }
+
+  .tc-table summary {
+    cursor: pointer;
+    width: fit-content;
+  }
+
+  .tc-table :global(table) {
+    width: 100%;
+    margin-top: 0.4rem;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tc-table :global(th),
+  .tc-table :global(td) {
+    border-bottom: 1px solid #f3f4f6;
+    padding: 0.3rem 0.4rem;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .tc-table :global(th:first-child),
+  .tc-table :global(td:first-child) {
+    text-align: left;
+  }
+
+  .tc-table :global(th) {
+    font-weight: 600;
+    color: #374151;
+  }
+</style>

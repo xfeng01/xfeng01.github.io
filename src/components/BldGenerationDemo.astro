@@ -1,0 +1,655 @@
+---
+// Animated walk-through of one recorded BLD generation (G = 8, K = 64, L = 1024).
+// Top: the 64 latents as 8 group slots. Stage 1 denoises one group at a time (50 steps each),
+// conditioned on the groups before it. Bottom: the first blocks of the document as cards; in
+// stage 2 every block's branch writes its tokens one at a time, all branches in step.
+// The text is a real sample (data.blocks); the latent colours are illustrative.
+import sample from '../data/bld-sample.json';
+
+interface Sample {
+  caption: string;
+  groupSize: number;
+  flowSteps: number;
+  totalBlocks: number;
+  totalTokens: number;
+  decodeSteps: number;
+  blocks: string[][];
+}
+
+const data = sample as Sample;
+const groupSize = data.groupSize;
+const groupCount = Math.ceil(data.totalBlocks / groupSize);
+const dims = 4;
+
+// Illustrative latent values in [-1, 1], fixed per block (small seeded generator).
+const rand = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const latents = Array.from({ length: data.totalBlocks }, (_, b) => {
+  const r = rand(b * 7919 + 17);
+  return Array.from({ length: dims }, () => +(r() * 2 - 1).toFixed(3));
+});
+
+// Each card shows its block on its own, so drop the space that joins it to the previous block.
+const cards = data.blocks.map((tokens, b) => {
+  const out = [...tokens];
+  const first = out.findIndex((t) => t.trim() !== '');
+  if (first >= 0) out[first] = out[first].replace(/^\s+/, '');
+  return { b, g: Math.floor(b / groupSize), tokens: out };
+});
+const groups = Array.from({ length: groupCount }, (_, g) => g);
+---
+
+<div
+  class="bgd"
+  data-bgd
+  data-groups={groupCount}
+  data-group-size={groupSize}
+  data-flow-steps={data.flowSteps}
+  data-decode-steps={data.decodeSteps}
+  data-blocks={data.totalBlocks}
+  data-tokens={data.totalTokens}
+>
+  <div class="bgd-top">
+    <div class="min-w-0">
+      <div class="bgd-title font-display">How BLD writes a document</div>
+      <ol class="bgd-stages">
+        <li class="bgd-stage" data-stage="1"><span class="bgd-num">1</span>Group diffusion</li>
+        <li class="bgd-stage-arrow" aria-hidden="true">→</li>
+        <li class="bgd-stage" data-stage="2"><span class="bgd-num">2</span>Parallel AR decoding</li>
+      </ol>
+    </div>
+    <button type="button" class="bgd-replay" data-bgd-replay>↻ Replay</button>
+  </div>
+
+  <div class="bgd-strip" aria-hidden="true">
+    {groups.map((g) => (
+      <div class="bgd-slot" data-g={g}>
+        <div class="bgd-chips">
+          {latents.slice(g * groupSize, (g + 1) * groupSize).map((vec) => (
+            <span class="bgd-chip">
+              {vec.map((v) => <i data-v={v}></i>)}
+            </span>
+          ))}
+        </div>
+        <div class="bgd-slot-label">G{g + 1}</div>
+      </div>
+    ))}
+  </div>
+
+  <div class="bgd-timeline" aria-hidden="true">
+    <span class="bgd-tl bgd-tl-1"><span data-bgd-tl1></span></span>
+    <span class="bgd-tl bgd-tl-2"><span data-bgd-tl2></span></span>
+  </div>
+  <div class="bgd-status">
+    <span class="bgd-status-text" data-bgd-status aria-live="polite">
+      64 latents in 8 groups of 8 · each group: 50 denoising steps
+    </span>
+    <span class="bgd-counter" data-bgd-counter></span>
+  </div>
+
+  <div class="bgd-cards">
+    {cards.map(({ b, g, tokens }) => (
+      <article class="bgd-card" data-g={g}>
+        <header class="bgd-card-head">
+          <span class="bgd-card-chip" aria-hidden="true">
+            {latents[b].map((v) => <i data-v={v}></i>)}
+          </span>
+          <span class="bgd-card-name">Block {b + 1}</span>
+          <span class="bgd-card-group">G{g + 1}</span>
+        </header>
+        <p class="bgd-card-text">
+          <span class="bgd-skeleton" aria-hidden="true"></span>
+          {tokens.map((tok) => <span class="bgd-tk">{tok}</span>)}
+        </p>
+      </article>
+    ))}
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-bgd]').forEach((root) => {
+    const groupCount = Number(root.dataset.groups);
+    const groupSize = Number(root.dataset.groupSize);
+    const flowSteps = Number(root.dataset.flowSteps);
+    const decodeSteps = Number(root.dataset.decodeSteps);
+    const blockCount = Number(root.dataset.blocks);
+    const tokenCount = Number(root.dataset.tokens);
+
+    const stageEls = Array.from(root.querySelectorAll<HTMLElement>('.bgd-stage'));
+    const slots = Array.from(root.querySelectorAll<HTMLElement>('.bgd-slot'));
+    const cards = Array.from(root.querySelectorAll<HTMLElement>('.bgd-card'));
+    const cardTokens = cards.map((card) => Array.from(card.querySelectorAll<HTMLElement>('.bgd-tk')));
+    const status = root.querySelector<HTMLElement>('[data-bgd-status]')!;
+    const counter = root.querySelector<HTMLElement>('[data-bgd-counter]')!;
+    const tl1 = root.querySelector<HTMLElement>('[data-bgd-tl1]')!;
+    const tl2 = root.querySelector<HTMLElement>('[data-bgd-tl2]')!;
+    const replay = root.querySelector<HTMLButtonElement>('[data-bgd-replay]')!;
+
+    let run = 0;
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // Latent cell colour: grey noise at progress 0, its fixed blue shade at progress 1.
+    const paint = (cells: Iterable<HTMLElement>, progress: number) => {
+      for (const cell of cells) {
+        const v = Number(cell.dataset.v);
+        const target = 60 - 26 * v;
+        const noise = 62 + (Math.random() - 0.5) * 56;
+        const l = (1 - progress) * noise + progress * target;
+        const s = 6 + 62 * progress;
+        cell.style.backgroundColor = `hsl(214 ${s.toFixed(0)}% ${l.toFixed(0)}%)`;
+      }
+    };
+    const slotCells = (g: number) => slots[g].querySelectorAll<HTMLElement>('i');
+    const cardCells = (g: number) =>
+      cards.filter((c) => Number(c.dataset.g) === g).flatMap((c) => Array.from(c.querySelectorAll<HTMLElement>('i')));
+
+    const setStage = (n: number) => {
+      stageEls.forEach((el) => {
+        const s = Number(el.dataset.stage);
+        el.classList.toggle('is-current', s === n);
+        el.classList.toggle('is-past', s < n);
+      });
+    };
+
+    const showTokens = (step: number, highlightNew: boolean) => {
+      cardTokens.forEach((tokens) => {
+        tokens.forEach((tok, j) => {
+          tok.classList.toggle('is-on', j < step);
+          tok.classList.toggle('is-new', highlightNew && j === step - 1);
+        });
+      });
+    };
+
+    const reset = () => {
+      slots.forEach((slot) => {
+        slot.classList.remove('is-active', 'is-done', 'is-context');
+        slot.querySelectorAll<HTMLElement>('i').forEach((i) => (i.style.backgroundColor = ''));
+      });
+      cards.forEach((card) => {
+        card.classList.remove('has-latent');
+        card.querySelectorAll<HTMLElement>('i').forEach((i) => (i.style.backgroundColor = ''));
+      });
+      root.classList.remove('is-decoding', 'is-finished');
+      showTokens(0, false);
+      tl1.style.width = '0%';
+      tl2.style.width = '0%';
+      setStage(1);
+    };
+
+    const finishText = () => {
+      status.textContent = `Done: ${tokenCount} tokens from ${blockCount} latents · ${groupCount} groups × ${flowSteps} denoising steps, then ${decodeSteps} token steps`;
+      counter.textContent = '';
+    };
+
+    const showFinal = () => {
+      reset();
+      slots.forEach((slot, g) => {
+        slot.classList.add('is-done');
+        paint(slotCells(g), 1);
+        paint(cardCells(g), 1);
+      });
+      cards.forEach((card) => card.classList.add('has-latent'));
+      root.classList.add('is-finished');
+      showTokens(decodeSteps, false);
+      tl1.style.width = '100%';
+      tl2.style.width = '100%';
+      setStage(3);
+      finishText();
+    };
+
+    const play = async () => {
+      const id = ++run;
+      reset();
+      await wait(300);
+
+      for (let g = 0; g < groupCount; g += 1) {
+        if (id !== run) return;
+        slots.forEach((slot, i) => slot.classList.toggle('is-context', i < g));
+        slots[g].classList.add('is-active');
+        status.textContent =
+          g === 0
+            ? `Group 1 of ${groupCount}: its ${groupSize} latents are denoised together, starting from noise`
+            : `Group ${g + 1} of ${groupCount}: denoised together, conditioned on group${g > 1 ? `s 1–${g}` : ' 1'}`;
+        const cells = slotCells(g);
+        for (let s = 1; s <= flowSteps; s += 1) {
+          if (id !== run) return;
+          paint(cells, s / flowSteps);
+          counter.textContent = `denoising step ${s}/${flowSteps}`;
+          tl1.style.width = `${(((g + s / flowSteps) / groupCount) * 100).toFixed(1)}%`;
+          await wait(13);
+        }
+        slots[g].classList.remove('is-active');
+        slots[g].classList.add('is-done');
+        paint(cardCells(g), 1);
+        cards.forEach((card) => Number(card.dataset.g) === g && card.classList.add('has-latent'));
+        await wait(160);
+      }
+
+      if (id !== run) return;
+      slots.forEach((slot) => slot.classList.remove('is-context'));
+      setStage(2);
+      root.classList.add('is-decoding');
+      status.textContent = `All ${blockCount} branches write in parallel, one token per step, until the longest block (${decodeSteps} tokens) ends`;
+      await wait(700);
+
+      for (let t = 1; t <= decodeSteps; t += 1) {
+        if (id !== run) return;
+        showTokens(t, true);
+        counter.textContent = `token step ${t}/${decodeSteps}`;
+        tl2.style.width = `${((t / decodeSteps) * 100).toFixed(1)}%`;
+        await wait(320);
+      }
+
+      if (id !== run) return;
+      showTokens(decodeSteps, false);
+      root.classList.remove('is-decoding');
+      root.classList.add('is-finished');
+      setStage(3);
+      finishText();
+    };
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      showFinal();
+      replay.addEventListener('click', showFinal);
+      return;
+    }
+
+    replay.addEventListener('click', () => void play());
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          void play();
+        }
+      },
+      { threshold: 0.3 },
+    );
+    observer.observe(root);
+  });
+</script>
+
+<style>
+  .bgd {
+    --blue: #2563eb;
+    --blue-soft: #dbeafe;
+    --amber: #d97706;
+    --amber-soft: #fef3c7;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.75rem;
+    background: linear-gradient(180deg, #fbfbfd 0%, #ffffff 60%);
+    padding: 1.25rem 1.35rem 1.1rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  }
+
+  /* Header: title, the two stages, replay */
+  .bgd-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.1rem;
+  }
+
+  .bgd-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #111827;
+  }
+
+  .bgd-stages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.55rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bgd-stage {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    padding: 0.18rem 0.7rem 0.18rem 0.22rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #6b7280;
+    background: #fff;
+    transition: all 0.25s ease;
+  }
+
+  .bgd-num {
+    display: inline-grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 999px;
+    background: #f3f4f6;
+    font-size: 0.7rem;
+    color: #4b5563;
+  }
+
+  .bgd-stage[data-stage='1'].is-current {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1e40af;
+  }
+
+  .bgd-stage[data-stage='1'].is-current .bgd-num {
+    background: var(--blue);
+    color: #fff;
+  }
+
+  .bgd-stage[data-stage='2'].is-current {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+  }
+
+  .bgd-stage[data-stage='2'].is-current .bgd-num {
+    background: var(--amber);
+    color: #fff;
+  }
+
+  .bgd-stage.is-past {
+    color: #374151;
+  }
+
+  .bgd-stage.is-past .bgd-num {
+    background: #111827;
+    color: #fff;
+  }
+
+  .bgd-stage-arrow {
+    margin: 0;
+    color: #9ca3af;
+    font-size: 0.8rem;
+  }
+
+  .bgd-replay {
+    border: 1px solid #d1d5db;
+    border-radius: 999px;
+    padding: 0.28rem 0.8rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #1f2937;
+    background: #fff;
+    transition: background-color 0.15s ease;
+  }
+
+  .bgd-replay:hover {
+    background: #f3f4f6;
+  }
+
+  /* Latent strip: 8 group slots of 8 latents, each latent a small 4-cell vector */
+  .bgd-strip {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .bgd-slot {
+    position: relative;
+    border: 1px dashed #d1d5db;
+    border-radius: 0.5rem;
+    padding: 0.4rem 0.4rem 0.3rem;
+    background: #fff;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .bgd-slot.is-done,
+  .bgd-slot.is-context {
+    border-style: solid;
+    border-color: #e5e7eb;
+  }
+
+  .bgd-slot.is-active {
+    border-style: solid;
+    border-color: var(--blue);
+    background: #eff6ff;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
+  }
+
+  /* the groups the active group is conditioned on */
+  .bgd-slot.is-context::after {
+    content: '';
+    position: absolute;
+    left: 0.3rem;
+    right: 0.3rem;
+    bottom: -0.45rem;
+    height: 3px;
+    border-radius: 999px;
+    background: #93c5fd;
+  }
+
+  .bgd-chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .bgd-chip {
+    display: grid;
+    grid-template-rows: repeat(4, 1fr);
+    gap: 1px;
+    height: 1.35rem;
+    overflow: hidden;
+    border-radius: 3px;
+  }
+
+  .bgd-chip i,
+  .bgd-card-chip i {
+    display: block;
+    background: #eef1f5;
+  }
+
+  .bgd-slot-label {
+    margin-top: 0.3rem;
+    text-align: center;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #9ca3af;
+  }
+
+  .bgd-slot.is-active .bgd-slot-label {
+    color: var(--blue);
+  }
+
+  .bgd-slot.is-done .bgd-slot-label {
+    color: #374151;
+  }
+
+  /* Timeline: stage 1 (blue) then stage 2 (amber) */
+  .bgd-timeline {
+    display: grid;
+    grid-template-columns: 3fr 1fr;
+    gap: 4px;
+    margin-top: 1.05rem;
+  }
+
+  .bgd-tl {
+    position: relative;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #eef1f5;
+  }
+
+  .bgd-tl > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    border-radius: 999px;
+  }
+
+  .bgd-tl-1 > span {
+    background: var(--blue);
+  }
+
+  .bgd-tl-2 > span {
+    background: var(--amber);
+  }
+
+  .bgd-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    min-height: 1.5rem;
+    margin: 0.5rem 0 0.85rem;
+  }
+
+  .bgd-status-text {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: #374151;
+  }
+
+  .bgd-counter {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.74rem;
+    color: #6b7280;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Block cards */
+  .bgd-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .bgd-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.55rem;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    transition: border-color 0.25s ease;
+  }
+
+  .bgd.is-decoding .bgd-card {
+    border-color: #fcd34d;
+  }
+
+  .bgd-card-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-bottom: 1px solid #f3f4f6;
+    padding: 0.35rem 0.55rem;
+  }
+
+  .bgd-card-chip {
+    display: grid;
+    grid-template-columns: repeat(4, 0.42rem);
+    gap: 1px;
+    height: 0.7rem;
+    overflow: hidden;
+    border-radius: 2px;
+  }
+
+  .bgd-card-name {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #4b5563;
+  }
+
+  .bgd-card-group {
+    margin-left: auto;
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: #9ca3af;
+  }
+
+  .bgd-card-text {
+    position: relative;
+    margin: 0;
+    padding: 0.45rem 0.6rem 0.55rem;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: #1f2937;
+    overflow-wrap: break-word;
+  }
+
+  /* placeholder lines until decoding starts */
+  .bgd-skeleton {
+    position: absolute;
+    inset: 0.55rem 0.6rem 0.6rem;
+    background: repeating-linear-gradient(
+      to bottom,
+      #f1f3f6 0,
+      #f1f3f6 0.55em,
+      transparent 0.55em,
+      transparent 1.5em
+    );
+    border-radius: 3px;
+    transition: opacity 0.3s ease;
+  }
+
+  .bgd.is-decoding .bgd-skeleton,
+  .bgd.is-finished .bgd-skeleton {
+    opacity: 0;
+  }
+
+  .bgd-tk {
+    visibility: hidden;
+  }
+
+  .bgd-tk.is-on {
+    visibility: visible;
+  }
+
+  .bgd-tk.is-new {
+    border-radius: 2px;
+    background: var(--amber-soft);
+  }
+
+  /* caret after the newest token */
+  .bgd-tk.is-new::after {
+    content: '';
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 1px;
+    vertical-align: -0.12em;
+    background: var(--amber);
+  }
+
+  @media (max-width: 720px) {
+    .bgd {
+      padding: 1rem;
+    }
+
+    .bgd-strip {
+      gap: 0.25rem;
+    }
+
+    .bgd-slot {
+      padding: 0.25rem 0.2rem 0.2rem;
+    }
+
+    .bgd-chips {
+      gap: 1px;
+    }
+
+    .bgd-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

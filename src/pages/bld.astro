@@ -1,0 +1,584 @@
+---
+import BasicLayout from '../layouts/BasicLayout.astro';
+import DisplayMath from '../components/DisplayMath.astro';
+import BldGenerationDemo from '../components/BldGenerationDemo.astro';
+import TradeoffChart from '../components/TradeoffChart.astro';
+import { getEntry } from 'astro:content';
+
+const project = await getEntry('projects', 'bld');
+
+if (!project) {
+  throw new Error('Missing BLD project content.');
+}
+
+const { title, authors, pub, image, paper, code } = project.data;
+const yourName = 'Xinsong Feng';
+const citationAuthors = 'Feng, Xinsong and Du, Peng and Yang, Zhizhuo and Bikel, Daniel M. and Wang, Jiayun and Chen, Haipeng';
+
+// Quality numbers match arXiv:2610.09311. Runtime numbers are from the revised paper
+// (optimized inference on one H200: bf16, torch.compile with CUDA graphs, static KV cache for AR).
+const highlights = [
+  {
+    value: '16×',
+    label: 'Shorter diffusion sequence',
+    detail: '1024 tokens → 64 block latents.',
+  },
+  {
+    value: '88×',
+    label: 'Fewer FLOPs than ELF-L',
+    detail: '1.1 vs. 96.4 TFLOPs per document.',
+  },
+  {
+    value: '27×',
+    label: 'Peak throughput over ELF-L',
+    detail: '100.7 vs. 3.7 docs/s on one H200; 11× over AR.',
+  },
+  {
+    value: '8.2×',
+    label: 'Lower latency than AR',
+    detail: '0.467 vs. 3.84 s per document.',
+  },
+];
+
+const methodDetails = [
+  {
+    step: 'Stage 1',
+    title: 'Token-to-block fusion',
+    text: String.raw`$$
+z_{1:K}=q_\phi(x_{1:L}),\qquad r=L/K=16
+$$
+$$
+z_i=\operatorname{AttnPool}\big(\{h_t \mid t\in\mathcal B_i\}\big)
+$$`,
+    body: 'An encoder reads all 1024 tokens, splits them into 64 spans, and pools each span into one latent that also carries context from the whole sequence.',
+  },
+  {
+    step: 'Stage 2',
+    title: 'Grouped latent flow prior',
+    text: String.raw`$$
+p_\theta(z_{1:K})=\prod_{g=1}^{K/G} p_\theta\big(z_{\mathcal G_g}\mid z_{<\mathcal G_g}\big)
+$$`,
+    body: 'Latents are generated in groups of G = 8. Each group is denoised jointly with rectified flow, conditioned on the clean groups before it.',
+  },
+  {
+    step: 'Stage 3',
+    title: 'Branching token realization',
+    text: String.raw`$$
+p_\psi(x_{1:L}\mid z_{1:K})=\prod_{i=1}^{K}\prod_{j=1}^{m_i} p_\psi\big(x_{i,j}\mid x_{i,<j},\,z_{1:K}\big)
+$$`,
+    body: 'Each latent is decoded by its own short AR branch that reads all latents. The 64 branches run in parallel, so decoding takes about 16 steps instead of 1024.',
+  },
+];
+
+const qualityGroups = [
+  {
+    name: 'Reference',
+    rows: [{ model: 'OpenWebText', params: '–', states: '–', ppl: '15.3', entropy: '5.32', mauve: '0.95', tflops: '–' }],
+  },
+  {
+    name: 'Autoregressive',
+    rows: [{ model: 'AR', params: '730M', states: '1024', ppl: '26.5', entropy: '5.37', mauve: '0.92', tflops: '1.6' }],
+  },
+  {
+    name: 'Discrete DLMs',
+    rows: [
+      { model: 'MDLM', params: '170M', states: '1024', ppl: '35.2', entropy: '5.30', mauve: '0.79', tflops: '298.4' },
+      { model: "BD3-LM, L'=4", params: '170M', states: '1024', ppl: '23.4', entropy: '5.27', mauve: '0.82', tflops: '17.9' },
+      { model: "BD3-LM, L'=8", params: '170M', states: '1024', ppl: '28.7', entropy: '5.31', mauve: '0.86', tflops: '17.3' },
+      { model: "BD3-LM, L'=16", params: '170M', states: '1024', ppl: '32.4', entropy: '5.33', mauve: '0.85', tflops: '18.7' },
+    ],
+  },
+  {
+    name: 'Token-level continuous DLMs',
+    rows: [
+      { model: 'ELF-B, 32 steps', params: '105M', states: '1024', ppl: '23.8', entropy: '5.15', mauve: '0.80', tflops: '7.2' },
+      { model: 'ELF-M, 64 steps', params: '342M', states: '1024', ppl: '22.2', entropy: '5.18', mauve: '0.93', tflops: '51.2' },
+      { model: 'ELF-L, 64 steps', params: '652M', states: '1024', ppl: '23.9', entropy: '5.29', mauve: '0.91', tflops: '96.4' },
+    ],
+  },
+  {
+    name: 'BLD (ours)',
+    ours: true,
+    rows: [
+      { model: 'BLD, G=8', params: '594M', states: '64', ppl: '26.6', entropy: '5.17', mauve: '0.82', tflops: '1.1' },
+      { model: 'BLD, G=8, 32 steps', params: '594M', states: '64', ppl: '25.3', entropy: '5.14', mauve: '0.76', tflops: '0.8' },
+      { model: 'BLD, G=K †', params: '767M', states: '64', ppl: '24.6', entropy: '5.08', mauve: '0.77', tflops: '4.8' },
+    ],
+  },
+];
+
+const runtimeRows = [
+  { model: 'ELF-B, 32 steps', latency: '0.064', bs1: '15.6', bs8: '38.8', bs32: '42.4', peak: '43.9', peakBs: '256' },
+  { model: 'ELF-B, 64 steps', latency: '0.118', bs1: '8.52', bs8: '20.4', bs32: '22.4', peak: '22.9', peakBs: '256' },
+  { model: 'ELF-M, 64 steps', latency: '0.300', bs1: '3.35', bs8: '5.65', bs32: '5.87', peak: '6.0', peakBs: '128' },
+  { model: 'ELF-L, 64 steps', latency: '0.552', bs1: '1.81', bs8: '3.50', bs32: '3.69', peak: '3.7', peakBs: '128' },
+  { model: 'AR', latency: '3.84', bs1: '0.26', bs8: '1.94', bs32: '5.14', peak: '9.1', peakBs: '256' },
+  { model: 'BLD, G=8', latency: '0.467', bs1: '2.07', bs8: '16.0', bs32: '45.3', peak: '100.7', peakBs: '512', ours: true },
+  { model: 'BLD, G=8, 32 steps', latency: '0.362', bs1: '2.75', bs8: '19.2', bs32: '55.1', peak: '109.9', peakBs: '512', ours: true },
+];
+
+const compressionRows = [
+  { r: '4', k: '256', rec: '0.014', ppl: '23.1', entropy: '5.24', mauve: '0.88', peak: '18.4', peakBs: '128', tflops: '6.55' },
+  { r: '8', k: '128', rec: '0.020', ppl: '25.2', entropy: '5.23', mauve: '0.83', peak: '52.1', peakBs: '256', tflops: '2.50' },
+  { r: '16', k: '64', rec: '0.030', ppl: '26.6', entropy: '5.17', mauve: '0.82', peak: '100.7', peakBs: '512', tflops: '1.10', chosen: true },
+  { r: '32', k: '32', rec: '0.39', ppl: '26.4', entropy: '4.94', mauve: '0.31', peak: '125.6', peakBs: '512', tflops: '0.57' },
+];
+
+const groupRows = [
+  { g: '1', ppl: '31.5 ± 0.4', entropy: '5.22', mauve: '0.89', latency: '4.93', tflops: '2.23' },
+  { g: '4', ppl: '24.4 ± 0.2', entropy: '5.22', mauve: '0.86', latency: '3.61', tflops: '1.32' },
+  { g: '8', ppl: '26.5 ± 0.3', entropy: '5.16', mauve: '0.82', latency: '1.82', tflops: '1.10', chosen: true },
+  { g: '16', ppl: '27.3 ± 0.2', entropy: '5.07', mauve: '0.79', latency: '1.21', tflops: '1.00' },
+  { g: '32', ppl: '23.9 ± 0.1', entropy: '5.01', mauve: '0.75', latency: '0.53', tflops: '0.95' },
+  { g: '64', ppl: '25.1 ± 0.1', entropy: '5.06', mauve: '0.75', latency: '0.30', tflops: '0.93' },
+];
+
+// Trade-off charts: one point per setting, labelled by its identity; values go to the tooltip and table.
+const compressionPoints = [
+  { label: '4×', x: 18.4, y: 0.88, dy: -12, tip: ['MAUVE 0.88 · 18.4 docs/s', 'K = 256 · peak at batch 128', 'Gen-PPL 23.1 · 6.55 TFLOPs'] },
+  { label: '8×', x: 52.1, y: 0.83, dy: -12, tip: ['MAUVE 0.83 · 52.1 docs/s', 'K = 128 · peak at batch 256', 'Gen-PPL 25.2 · 2.50 TFLOPs'] },
+  { label: '16× (BLD)', x: 100.7, y: 0.82, dy: -13, chosen: true, tip: ['MAUVE 0.82 · 100.7 docs/s', 'K = 64 · peak at batch 512', 'Gen-PPL 26.6 · 1.10 TFLOPs'] },
+  { label: '32×', x: 125.6, y: 0.31, dx: -11, dy: 4, anchor: 'end' as const, tip: ['MAUVE 0.31 · 125.6 docs/s', 'K = 32 · peak at batch 512', 'Gen-PPL 26.4 · 0.57 TFLOPs'] },
+];
+
+const groupPoints = [
+  { label: 'G = 1', x: 4.93, y: 0.89, dx: -10, dy: 4, anchor: 'end' as const, tip: ['MAUVE 0.89 · 4.93 s', 'Gen-PPL 31.5 · 2.23 TFLOPs'] },
+  { label: '4', x: 3.61, y: 0.86, dy: -12, tip: ['MAUVE 0.86 · 3.61 s', 'Gen-PPL 24.4 · 1.32 TFLOPs'] },
+  { label: '8 (BLD)', x: 1.82, y: 0.82, dy: -13, chosen: true, tip: ['MAUVE 0.82 · 1.82 s', 'Gen-PPL 26.5 · 1.10 TFLOPs'] },
+  { label: '16', x: 1.21, y: 0.79, dy: -12, tip: ['MAUVE 0.79 · 1.21 s', 'Gen-PPL 27.3 · 1.00 TFLOPs'] },
+  { label: '32', x: 0.53, y: 0.75, dx: 4, dy: 19, tip: ['MAUVE 0.75 · 0.53 s', 'Gen-PPL 23.9 · 0.95 TFLOPs'] },
+  { label: '64', x: 0.3, y: 0.75, dx: -2, dy: -12, tip: ['MAUVE 0.75 · 0.30 s', 'Gen-PPL 25.1 · 0.93 TFLOPs'] },
+];
+
+const limitations = [
+  {
+    title: 'Long-range coherence',
+    body: 'Text stays locally fluent but can drift over a long document.',
+  },
+  {
+    title: 'Single-document latency',
+    body: 'At batch size 1, BLD (0.467 s) is close to ELF-L (0.552 s) and slower than ELF-B (0.064 s); its edge appears at larger batches.',
+  },
+  {
+    title: 'Distribution gap',
+    body: 'MAUVE 0.82 trails ELF-M, ELF-L and AR (0.91–0.93).',
+  },
+];
+---
+
+<BasicLayout title={`${title} | Xinsong Feng`} showProfile={false}>
+  <article class="bld-project-page mx-auto max-w-4xl">
+    <a href="/" class="bld-muted-link mb-8 inline-flex text-sm">
+      Back to homepage
+    </a>
+
+    <header class="border-b border-gray-200 pb-7 text-center">
+      <h2 class="font-display mx-auto mb-4 max-w-3xl !text-[1.75rem] leading-tight text-balance text-gray-900">
+        {title}
+      </h2>
+
+      <p class="mx-auto mb-2 max-w-3xl text-base leading-7 text-gray-700">
+        {authors.map((author: string, index: number) => (
+          <span class={author === yourName ? 'font-semibold underline decoration-gray-400 underline-offset-2' : ''}>
+            {author}{index < authors.length - 1 ? ', ' : ''}
+          </span>
+        ))}
+      </p>
+
+      <p class="mb-6 text-base text-gray-800">
+        <span class="italic">{pub}</span>
+      </p>
+
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        {paper && (
+          <a
+            href={paper}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="bld-button rounded border border-gray-300 px-4 py-2 text-sm font-semibold transition-colors hover:bg-gray-100"
+          >
+            Paper
+          </a>
+        )}
+        {code && (
+          <a
+            href={code}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="bld-button rounded border border-gray-300 px-4 py-2 text-sm font-semibold transition-colors hover:bg-gray-100"
+          >
+            Code
+          </a>
+        )}
+      </div>
+
+      <nav class="bld-section-nav mt-7" aria-label="Project sections">
+        <a href="#overview" class="bld-section-link">Overview</a>
+        <a href="#method" class="bld-section-link">Method</a>
+        <a href="#results" class="bld-section-link">Results</a>
+        <a href="#citation" class="bld-section-link">Citation</a>
+      </nav>
+    </header>
+
+    <section class="mt-8" aria-label="Generation example">
+      <BldGenerationDemo />
+    </section>
+
+    <section id="overview" class="mt-10 border-t border-gray-200 pt-8">
+      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Overview</h3>
+      <p class="mb-5 max-w-3xl text-base leading-7 text-gray-800">
+        Most diffusion language models keep one state per token. BLD diffuses a much shorter sequence instead: 1024 tokens
+        become 64 block latents, and each latent is written back out by its own small AR branch, all in parallel.
+      </p>
+      <div class="grid gap-4">
+        <figure class="mb-0 rounded-md border border-gray-200 bg-white p-3">
+          <img
+            src="/bld/efficiency-compression.svg"
+            alt="Latent compression: a token-level continuous DLM keeps L states, BLD keeps K much fewer block states, so self-attention cost drops from O(L squared) to O(K squared), giving 88 times fewer FLOPs than ELF-L."
+            loading="lazy"
+            class="mx-auto w-full max-w-3xl"
+          />
+          <figcaption class="mt-2 text-center text-xs leading-5 text-gray-600">
+            Compression: the denoiser sees K block states instead of L token states.
+          </figcaption>
+        </figure>
+        <figure class="mb-0 rounded-md border border-gray-200 bg-white p-3">
+          <img
+            src="/bld/efficiency-branching.svg"
+            alt="Branching token realization: autoregressive decoding takes L sequential steps, while BLD decodes K branches concurrently, so token-decoding depth is about L over K."
+            loading="lazy"
+            class="mx-auto w-full max-w-2xl"
+          />
+          <figcaption class="mt-2 text-center text-xs leading-5 text-gray-600">
+            Branching: K short branches decode at once, so decoding takes about L/K steps instead of L.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="mt-10 border-t border-gray-200 pt-8">
+      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Highlights</h3>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {highlights.map((item) => (
+          <div class="rounded-md border border-gray-200 p-4">
+            <div class="text-2xl font-semibold leading-none text-gray-900">{item.value}</div>
+            <div class="mt-2 text-sm font-semibold text-gray-800">{item.label}</div>
+            <p class="mb-0 mt-2 text-sm leading-6 text-gray-600">{item.detail}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section id="method" class="mt-10 border-t border-gray-200 pt-8">
+      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Method</h3>
+
+      {image && (
+        <figure class="mb-6">
+          <img
+            src={image}
+            alt="BLD overview: a fusion encoder compresses tokens into block latents, a grouped prior generates the latents group by group, and a branching decoder expands them into token spans in parallel"
+            class="w-full rounded-md border border-gray-200 bg-white"
+          />
+          <figcaption class="mt-3 text-center text-sm leading-6 text-gray-600">
+            Fuse tokens into block latents, diffuse them in groups, and branch back to tokens.
+          </figcaption>
+        </figure>
+      )}
+
+      <div class="space-y-4">
+        {methodDetails.map((item) => (
+          <div class="grid gap-4 rounded-md border border-gray-200 p-4 md:grid-cols-[7rem_1fr]">
+            <div class="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">{item.step}</div>
+            <div class="min-w-0">
+              <h4 class="mb-3 text-base font-semibold text-gray-900">{item.title}</h4>
+              <DisplayMath text={item.text} class="overflow-x-auto rounded bg-gray-50 px-3 py-2 text-gray-900" />
+              <p class="mb-0 mt-3 text-sm leading-6 text-gray-700">{item.body}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+    </section>
+
+    <section id="results" class="mt-10 border-t border-gray-200 pt-8">
+      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Results</h3>
+
+      <h4 class="mb-3 text-base font-semibold text-gray-900">Quality and compute</h4>
+      <div class="overflow-x-auto rounded-md border border-gray-200">
+        <table class="bld-table w-full min-w-[680px] border-collapse text-left text-sm">
+          <thead class="bg-gray-50 text-gray-700">
+            <tr>
+              <th class="text-left">Model</th>
+              <th>Params</th>
+              <th>States</th>
+              <th>Gen-PPL ↓</th>
+              <th>Entropy ↑</th>
+              <th>MAUVE ↑</th>
+              <th>TFLOPs ↓</th>
+            </tr>
+          </thead>
+          <tbody>
+            {qualityGroups.map((group) => (
+              <>
+                <tr>
+                  <td class="bld-group-row" colspan="7">{group.name}</td>
+                </tr>
+                {group.rows.map((row) => (
+                  <tr class={group.ours ? 'bld-ours' : ''}>
+                    <td class="text-left">{row.model}</td>
+                    <td>{row.params}</td>
+                    <td>{row.states}</td>
+                    <td>{row.ppl}</td>
+                    <td>{row.entropy}</td>
+                    <td>{row.mauve}</td>
+                    <td>{row.tflops}</td>
+                  </tr>
+                ))}
+              </>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="mb-0 mt-3 text-sm leading-6 text-gray-600">
+        1,000 unconditional 1024-token documents per model. † Fully parallel variant (G = K).
+      </p>
+
+      <h4 class="mb-3 mt-8 text-base font-semibold text-gray-900">End-to-end runtime on one H200</h4>
+      <div class="overflow-x-auto rounded-md border border-gray-200">
+        <table class="bld-table w-full min-w-[640px] border-collapse text-left text-sm">
+          <thead class="bg-gray-50 text-gray-700">
+            <tr>
+              <th class="text-left" rowspan="2">Model</th>
+              <th rowspan="2">Latency (s) ↓</th>
+              <th colspan="4" class="bld-th-group">Throughput (documents/s) ↑</th>
+            </tr>
+            <tr>
+              <th>Batch 1</th>
+              <th>Batch 8</th>
+              <th>Batch 32</th>
+              <th>Peak (batch)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runtimeRows.map((row) => (
+              <tr class={row.ours ? 'bld-ours' : ''}>
+                <td class="text-left">{row.model}</td>
+                <td>{row.latency}</td>
+                <td>{row.bs1}</td>
+                <td>{row.bs8}</td>
+                <td>{row.bs32}</td>
+                <td>{row.peak} <span class="bld-peak-bs">({row.peakBs})</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="mb-0 mt-3 text-sm leading-6 text-gray-600">
+        All models use the same optimized stack (bf16, <code>torch.compile</code>, CUDA graphs).
+      </p>
+      <div class="mt-5 grid gap-4">
+        <figure class="mb-0 flex flex-col rounded-md border border-gray-200 bg-white p-3">
+          <img
+            src="/bld/batch-sweep.svg"
+            alt="Throughput versus batch size on an H200, log-log axes. BLD rises from about 2 documents/s at batch 1 to about 100 at batch 512; ELF-B levels off near 44, ELF-M near 6, ELF-L near 4, and AR reaches 9 at batch 256."
+            loading="lazy"
+            class="mx-auto w-full max-w-2xl"
+          />
+          <figcaption class="mt-2 text-center text-xs leading-5 text-gray-600">
+            Throughput vs. batch size. ELF-B levels off near 44 docs/s; BLD keeps scaling to 100.7.
+          </figcaption>
+        </figure>
+        <figure class="mb-0 flex flex-col rounded-md border border-gray-200 bg-white p-3">
+          <img
+            src="/bld/pareto.svg"
+            alt="Quality versus throughput on an H200, in four panels: MAUVE and Gen-PPL against throughput at batch size 1 and at peak throughput. At peak throughput BLD lies on the Pareto front for both metrics."
+            loading="lazy"
+            class="mx-auto w-full max-w-xl"
+          />
+          <figcaption class="mt-2 text-center text-xs leading-5 text-gray-600">
+            Quality vs. throughput. At peak throughput, BLD is on the Pareto front for both MAUVE and Gen-PPL.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h4 class="mb-3 mt-8 text-base font-semibold text-gray-900">Design choices</h4>
+      <div class="grid gap-4 md:grid-cols-2">
+        <TradeoffChart
+          title="Compression ratio: 16× nearly doubles throughput over 8×; 32× breaks down"
+          xLabel="Peak throughput on one H200 (documents/s)"
+          yLabel="MAUVE"
+          xDomain={[0, 140]}
+          yDomain={[0.2, 1]}
+          xTicks={[0, 25, 50, 75, 100, 125]}
+          yTicks={[0.2, 0.4, 0.6, 0.8, 1]}
+          yFormat={(v: number) => v.toFixed(1)}
+          points={compressionPoints}
+        >
+          <table>
+            <thead>
+              <tr><th>r</th><th>K</th><th>Rec. NLL</th><th>Gen-PPL</th><th>Entropy</th><th>MAUVE</th><th>Peak docs/s</th><th>TFLOPs</th></tr>
+            </thead>
+            <tbody>
+              {compressionRows.map((row) => (
+                <tr>
+                  <td>{row.r}×</td><td>{row.k}</td><td>{row.rec}</td><td>{row.ppl}</td><td>{row.entropy}</td>
+                  <td>{row.mauve}</td><td>{row.peak} ({row.peakBs})</td><td>{row.tflops}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TradeoffChart>
+        <TradeoffChart
+          title="Group size: G = 8 halves the latency of G = 4"
+          xLabel="Latency for one document, batch 1, eager fp32 (s)"
+          yLabel="MAUVE"
+          xDomain={[0, 5.3]}
+          yDomain={[0.72, 0.92]}
+          xTicks={[0, 1, 2, 3, 4, 5]}
+          yTicks={[0.75, 0.8, 0.85, 0.9]}
+          points={groupPoints}
+        >
+          <table>
+            <thead>
+              <tr><th>G</th><th>Gen-PPL</th><th>Entropy</th><th>MAUVE</th><th>Latency (s)</th><th>TFLOPs</th></tr>
+            </thead>
+            <tbody>
+              {groupRows.map((row) => (
+                <tr>
+                  <td>{row.g}</td><td>{row.ppl}</td><td>{row.entropy}</td><td>{row.mauve}</td><td>{row.latency}</td><td>{row.tflops}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TradeoffChart>
+      </div>
+    </section>
+
+    <section class="mt-10 border-t border-gray-200 pt-8">
+      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Limitations</h3>
+      <div class="grid gap-4 md:grid-cols-3">
+        {limitations.map((item) => (
+          <div class="rounded-md border border-gray-200 p-4">
+            <h4 class="mb-2 text-base font-semibold text-gray-900">{item.title}</h4>
+            <p class="mb-0 text-sm leading-6 text-gray-700">{item.body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section id="citation" class="mt-10 border-t border-gray-200 pt-8">
+      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Citation</h3>
+      <pre class="mb-0"><code>{`@inproceedings{feng2027denoising,
+  title = {Denoising Blocks, Not Tokens: Efficient Compressed Continuous Diffusion with Branching Token Realization},
+  author = {${citationAuthors}},
+  booktitle = {International Conference on Learning Representations},
+  year = {2027}
+}`}</code></pre>
+    </section>
+  </article>
+</BasicLayout>
+
+<style>
+  .bld-project-page :global(a.bld-muted-link) {
+    color: #6b7280;
+    text-decoration: none;
+  }
+
+  .bld-project-page :global(a.bld-muted-link:hover) {
+    color: #111827;
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+  }
+
+  .bld-project-page :global(a.bld-button) {
+    color: #111827;
+    text-decoration: none;
+  }
+
+  .bld-project-page :global(a.bld-button:hover) {
+    color: #111827;
+    text-decoration: none;
+  }
+
+  .bld-section-nav {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 1rem;
+  }
+
+  .bld-project-page :global(a.bld-section-link) {
+    color: #4b5563;
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0 0.9rem;
+    border-right: 1px solid #e5e7eb;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .bld-project-page :global(a.bld-section-link:last-child) {
+    border-right: 0;
+  }
+
+  .bld-project-page :global(a.bld-section-link:hover) {
+    color: #111827;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+
+  /* Tables: first column left-aligned, numbers right-aligned so digits line up */
+  .bld-table th,
+  .bld-table td {
+    border-bottom: 1px solid #f3f4f6;
+    padding: 0.55rem 0.9rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .bld-table th {
+    border-bottom-color: #e5e7eb;
+    font-weight: 600;
+  }
+
+  .bld-table .text-left {
+    text-align: left;
+  }
+
+  .bld-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .bld-table th.bld-th-group {
+    text-align: center;
+    border-bottom-color: #e5e7eb;
+  }
+
+  .bld-peak-bs {
+    font-weight: 400;
+    color: #6b7280;
+  }
+
+  .bld-table td.bld-group-row {
+    padding-top: 0.8rem;
+    text-align: left;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6b7280;
+  }
+
+  .bld-table tr.bld-ours td {
+    background: #f9fafb;
+    font-weight: 600;
+    color: #111827;
+  }
+</style>
