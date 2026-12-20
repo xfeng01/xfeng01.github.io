@@ -4,6 +4,7 @@ import DisplayMath from '../components/DisplayMath.astro';
 import BldGenerationDemo from '../components/BldGenerationDemo.astro';
 import TradeoffChart from '../components/TradeoffChart.astro';
 import { getEntry } from 'astro:content';
+import { getBlogPostHref } from '../utils/blog';
 
 const project = await getEntry('projects', 'bld');
 
@@ -12,6 +13,11 @@ if (!project) {
 }
 
 const { title, authors, pub, image, paper, code } = project.data;
+
+// Blog posts behind BLD, shown as links near the end of the page (the homepage card's Blog button points here).
+const relatedPosts = (
+  await Promise.all(['continuous-dlm-en', 'latent-represent-en'].map((id) => getEntry('blog', id)))
+).filter((post): post is NonNullable<typeof post> => Boolean(post));
 const yourName = 'Xinsong Feng';
 const citationAuthors = 'Feng, Xinsong and Du, Peng and Yang, Zhizhuo and Bikel, Daniel M. and Wang, Jiayun and Chen, Haipeng';
 
@@ -466,6 +472,20 @@ const limitations = [
       </div>
     </section>
 
+    {relatedPosts.length > 0 && (
+      <section id="posts" class="mt-10 border-t border-gray-200 pt-8">
+        <h3 class="mb-4 text-2xl font-semibold text-gray-900">Related posts</h3>
+        <div class="grid gap-4 md:grid-cols-2">
+          {relatedPosts.map((post) => (
+            <a href={getBlogPostHref(post)} class="bld-post rounded-md border border-gray-200 p-4">
+              <div class="text-base font-semibold leading-snug text-gray-900">{post.data.title}</div>
+              <p class="mb-0 mt-2 text-sm leading-6 text-gray-600">{post.data.description}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
     <section id="citation" class="mt-10 border-t border-gray-200 pt-8">
       <h3 class="mb-4 text-2xl font-semibold text-gray-900">Citation</h3>
       <pre class="mb-0"><code>{`@inproceedings{feng2027denoising,
@@ -479,6 +499,18 @@ const limitations = [
 </BasicLayout>
 
 <style>
+  .bld-project-page :global(a.bld-post) {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .bld-project-page :global(a.bld-post:hover) {
+    border-color: #d1d5db;
+    background: #f9fafb;
+  }
+
   .bld-project-page :global(a.bld-muted-link) {
     color: #6b7280;
     text-decoration: none;

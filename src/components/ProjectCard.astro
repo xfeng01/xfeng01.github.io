@@ -23,7 +23,7 @@ const links = [
   { label: 'Poster', href: poster, external: true },
   { label: 'Code', href: code, external: true },
   { label: 'Models', href: models, external: true },
-  { label: 'Blog', href: blog, external: true },
+  { label: 'Blog', href: blog, external: !blog?.startsWith('/') },
 ].filter((link) => link.href);
 
 // Generate unique ID for this project card

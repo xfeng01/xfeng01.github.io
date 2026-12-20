@@ -7,6 +7,7 @@ date: 2026-10-07
 description: "We introduce Branching Latent Diffusion (BLD), which compresses 1024 tokens into 64 block latents and reconstructs text through parallel autoregressive branches, achieving over 6× higher throughput than both ELF-L and the AR baseline in same-GPU evaluations."
 paper: "https://arxiv.org/abs/2610.09311"
 page: "/bld"
+blog: "/bld#posts"
 ---
 
 Diffusion language models (DLMs) generate text through iterative parallel refinement, offering the potential for higher throughput than autoregressive (AR) decoding.
