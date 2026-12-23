@@ -2,6 +2,7 @@
 import BasicLayout from '../layouts/BasicLayout.astro';
 import DisplayMath from '../components/DisplayMath.astro';
 import { getEntry } from 'astro:content';
+import { getBlogPostHref } from '../utils/blog';
 
 const project = await getEntry('projects', 'gtp');
 
@@ -9,175 +10,189 @@ if (!project) {
   throw new Error('Missing GTP project content.');
 }
 
-const { Content } = await project.render();
 const { title, authors, pub, image, paper, code } = project.data;
+const relatedPost = await getEntry('blog', 'offline-rl-en');
 const yourName = 'Xinsong Feng';
 const citationAuthors = 'Feng, Xinsong and Tang, Leshu and Wang, Chenan and Chen, Haipeng';
 
+// All numbers below come from the tables in the paper (main text and appendix).
 const highlights = [
   {
     value: '89.0',
     label: 'D4RL Gym average',
-    detail: 'Best average among the main offline RL baselines in the paper.',
+    detail: 'Diffusion-QL and SSCQL are next at 87.9.',
   },
   {
     value: '80.6',
     label: 'D4RL AntMaze average',
-    detail: 'Large gain on sparse-reward, long-horizon navigation tasks.',
+    detail: 'IDQL-A is next at 79.1.',
   },
   {
     value: '100',
-    label: 'AntMaze U-Maze',
-    detail: 'Perfect normalized score in the full policy-improvement setting.',
+    label: 'antmaze-umaze',
+    detail: 'Perfect normalized score on all 5 seeds.',
   },
   {
     value: '0.67 ms',
     label: '2-step inference',
-    detail: 'Short-horizon GTP keeps strong returns with lower latency.',
+    detail: '1.16 ms for Diffusion-QL. The Gym average stays at 88.7.',
   },
 ];
 
 const contributions = [
-  'A unified ODE view that connects diffusion, flow matching, consistency models, and consistency trajectory models as trajectory-learning policies.',
-  'Generative Trajectory Policies, which learn the ODE solution map directly instead of choosing between slow iterative sampling and brittle one-step shortcuts.',
-  'Two offline RL adaptations: stable score approximation for efficient supervision, and advantage-weighted generative training for value-guided policy improvement.',
+  'One ODE view of diffusion, flow matching, consistency models, and consistency trajectory models.',
+  'A policy class that learns the whole ODE solution map, so it can sample in a few jumps.',
+  'Two adaptations for offline RL: a closed-form score approximation and advantage-weighted training.',
 ];
 
 const methodDetails = [
   {
     step: 'Core 1',
-    title: 'Learn a trajectory-level policy',
+    title: 'Learn the solution map',
     text: String.raw`$$
 \Phi(x_t,t,s)=x_t+\int_t^s f(x_\tau,\tau)\,d\tau=x_s
 $$
 $$
 \Phi_\theta(x_t,t,s)\approx \Phi(x_t,t,s)
 $$`,
-    body: 'GTP learns the ODE solution map itself. This lets the policy preserve trajectory information while still generating actions with only a few learned jumps.',
+    body: 'The policy learns to jump from any time t to any earlier time s on the ODE trajectory. At inference, a few learned jumps turn noise into an action.',
   },
   {
     step: 'Core 2',
-    title: 'Use score approximation for stable supervision',
+    title: 'Approximate the score in closed form',
     text: String.raw`$$
 a_t=a+t z,\qquad
 \tilde f(a_t,t)=\frac{a_t-a}{t}
 $$`,
-    body: 'Training a full trajectory map from scratch can become self-referential and expensive. GTP avoids repeated inner-loop ODE solves by anchoring the training signal to offline data through a closed-form score surrogate.',
+    body: 'Training against the model’s own vector field needs an ODE solve per update, and early errors feed back into the targets. GTP uses a surrogate computed from the dataset action instead, which removes the solver and keeps the targets tied to data.',
   },
   {
     step: 'Core 3',
-    title: 'Turn imitation into value-guided improvement',
+    title: 'Weight the loss by advantage',
     text: String.raw`$$
 w(s,a)=\exp\left(\eta\frac{\max(0,A(s,a))}{\operatorname{std}(A)+\epsilon}\right)
 $$`,
-    body: 'The actor still learns from dataset actions, but high-advantage actions receive larger generative weights. This keeps policy improvement data-supported instead of relying on unstable unconstrained Q maximization.',
+    body: 'The generative loss alone only imitates. Weighting it by the critic’s advantage moves the policy toward better actions in the dataset, without a separate Q-maximization term.',
   },
 ];
 
 const methodFigures = [
   {
-    title: 'Stable score approximation',
+    title: 'Score approximation',
     image: '/gtp/stable-score-approximation.webp',
-    alt: 'Stable score approximation diagram for GTP training',
-    caption: 'A data-anchored approximate score provides stable trajectory supervision without repeatedly solving the ODE.',
+    alt: 'Three trajectories between two time points: the target trajectory, a self-supervised one reached with several solver steps, and one reached with a single approximate-score step',
+    caption: 'One step with the approximate score replaces a multi-step ODE solve.',
   },
   {
-    title: 'Value-driven guidance',
+    title: 'Value guidance',
     image: '/gtp/value-driven-guidance.webp',
-    alt: 'Value-driven guidance diagram for GTP policy improvement',
-    caption: 'Advantage weighting shifts the learned trajectory toward higher-value actions while staying aligned with data.',
+    alt: 'A behavior-cloning trajectory and a GTP trajectory from noise to data, with the GTP trajectory ending at the optimal action',
+    caption: 'Advantage weights shift the trajectory from plain behavior cloning toward higher-value actions.',
   },
 ];
 
+// Offline RL on D4RL. Columns follow offlineMethods; GTP cells are [mean, std].
+type Cell = string | [string, string];
+const offlineMethods = ['CQL', 'IQL', 'χ-QL', 'ARQ', 'IDQL-A', 'D-QL', 'QGPO', 'BDM', 'C-AC', 'GTP'];
+const offlineGroups: { name: string; rows: { task: string; scores: Cell[]; average?: boolean }[] }[] = [
+  {
+    name: 'Gym',
+    rows: [
+      { task: 'halfcheetah-medium', scores: ['44.0', '47.4', '48.3', '45', '51.0', '51.1', '54.1', '57.0', '69.1', ['53.9', '0.1']] },
+      { task: 'hopper-medium', scores: ['58.5', '66.3', '74.2', '61', '65.4', '90.5', '98.0', '98.4', '80.7', ['90.3', '2.7']] },
+      { task: 'walker2d-medium', scores: ['72.5', '78.3', '84.2', '81', '82.5', '87.0', '86.0', '87.4', '83.1', ['89.5', '0.6']] },
+      { task: 'halfcheetah-medium-replay', scores: ['45.5', '44.2', '45.2', '42', '45.9', '47.8', '47.6', '51.6', '58.7', ['50.8', '0.4']] },
+      { task: 'hopper-medium-replay', scores: ['95.0', '94.7', '100.7', '81', '92.1', '101.3', '96.9', '92.7', '99.7', ['101.7', '0.3']] },
+      { task: 'walker2d-medium-replay', scores: ['77.2', '73.9', '82.2', '66', '85.1', '95.5', '84.4', '89.2', '79.5', ['94.2', '0.3']] },
+      { task: 'halfcheetah-medium-expert', scores: ['91.6', '86.7', '94.2', '91', '95.9', '96.8', '93.5', '93.2', '84.3', ['93.8', '0.8']] },
+      { task: 'hopper-medium-expert', scores: ['105.4', '91.5', '111.2', '110', '108.6', '111.1', '108.0', '104.9', '100.4', ['112.2', '0.6']] },
+      { task: 'walker2d-medium-expert', scores: ['108.8', '109.6', '112.7', '109', '112.7', '110.1', '110.7', '111.1', '110.4', ['114.2', '0.3']] },
+      { task: 'Average', average: true, scores: ['77.6', '77.0', '83.7', '76.2', '82.1', '87.9', '86.6', '87.3', '85.1', '89.0'] },
+    ],
+  },
+  {
+    name: 'AntMaze',
+    rows: [
+      { task: 'antmaze-umaze', scores: ['74.0', '87.5', '93.8', '97', '94.0', '93.4', '96.4', '93.0', '75.8', ['100', '0']] },
+      { task: 'antmaze-umaze-diverse', scores: ['84.0', '62.2', '82.0', '62', '80.2', '66.2', '74.4', '81.0', '77.6', ['81.9', '4.4']] },
+      { task: 'antmaze-medium-play', scores: ['61.2', '71.2', '76.0', '80', '84.2', '76.6', '83.6', '79.0', '56.8', ['83.3', '8.1']] },
+      { task: 'antmaze-medium-diverse', scores: ['53.7', '70.0', '73.6', '82', '84.8', '78.6', '83.8', '84.0', '–', ['94.2', '2.0']] },
+      { task: 'antmaze-large-play', scores: ['15.8', '39.6', '46.5', '37', '63.5', '46.4', '66.6', '–', '–', ['53.5', '2.2']] },
+      { task: 'antmaze-large-diverse', scores: ['14.9', '47.5', '49.0', '58', '67.9', '56.6', '64.8', '–', '–', ['71.0', '4.9']] },
+      { task: 'Average', average: true, scores: ['50.6', '63.0', '70.1', '69.3', '79.1', '69.6', '78.3', '–', '–', '80.6'] },
+    ],
+  },
+];
+
+const mean = (cell: Cell) => (Array.isArray(cell) ? cell[0] : cell);
+const isBest = (cells: Cell[], cell: Cell) => {
+  const values = cells.map((c) => Number(mean(c))).filter((v) => !Number.isNaN(v));
+  return Number(mean(cell)) === Math.max(...values);
+};
+
+const recentRows = [
+  { model: 'FQL', gym: '69.8', antmaze: '–' },
+  { model: 'QIPO-Diff', gym: '86.2', antmaze: '77.3' },
+  { model: 'QIPO-OT', gym: '86.3', antmaze: '72.0' },
+  { model: 'SSCQL', gym: '87.9', antmaze: '–' },
+  { model: 'GTP', gym: '89.0', antmaze: '80.6', ours: true },
+];
+
+const ogbenchRows = [
+  { task: 'cube-single', cac: '85 ± 9', fql: '96 ± 1', gtp: '100' },
+  { task: 'cube-double', cac: '6 ± 2', fql: '29 ± 2', gtp: '45 ± 10' },
+  { task: 'visual-cube-single', cac: '–', fql: '81 ± 12', gtp: '89 ± 3' },
+  { task: 'visual-cube-double', cac: '–', fql: '21 ± 11', gtp: '27 ± 7' },
+];
+
+const bcMethods = ['BC', 'AWAC', 'Diffuser', 'MoRel', 'Onestep RL', 'TD3+BC', 'DT', 'D-BC', 'C-BC', 'GTP-BC'];
 const bcRows = [
-  {
-    suite: 'Gym',
-    ours: '82.3',
-    comparison: [
-      { name: 'D-BC', score: '76.3' },
-      { name: 'C-BC', score: '69.7' },
-    ],
-    note: 'Best average behavior-cloning policy across the locomotion suite.',
-  },
-  {
-    suite: 'AntMaze',
-    ours: '66.3',
-    comparison: [
-      { name: 'D-BC', score: '41.2' },
-      { name: 'C-BC', score: '44.1' },
-    ],
-    note: 'Much stronger imitation on multimodal, long-horizon datasets.',
-  },
+  { suite: 'Gym average', scores: ['51.9', '50.1', '75.3', '72.9', '76.1', '75.3', '74.7', '76.3', '69.7', '82.3'] },
+  { suite: 'AntMaze average', scores: ['16.7', '18.0', '23.8', '23.7', '20.9', '27.3', '18.7', '41.2', '44.1', '66.3'] },
 ];
 
-const rlRows = [
-  {
-    suite: 'Gym',
-    ours: '89.0',
-    comparison: [
-      { name: 'D-QL', score: '87.9' },
-      { name: 'BDM', score: '87.3' },
-      { name: 'QGPO', score: '86.6' },
-    ],
-    note: 'Highest average return in the main D4RL offline RL comparison.',
-  },
-  {
-    suite: 'AntMaze',
-    ours: '80.6',
-    comparison: [
-      { name: 'QGPO', score: '78.3' },
-      { name: 'IDQL-A', score: '79.1' },
-      { name: 'D-QL', score: '69.6' },
-    ],
-    note: 'Best average on the sparse-reward AntMaze suite.',
-  },
+const efficiencyRows = [
+  { model: 'Diffusion-QL', steps: '5', train: '7.1', infer: '1.16', gym: '87.9' },
+  { model: 'Consistency-AC', steps: '2', train: '3.7', infer: '0.55', gym: '85.1' },
+  { model: 'FQL', steps: '1 †', train: '10.0', infer: '0.36', gym: '69.8' },
+  { model: 'GTP, K = 5', steps: '5', train: '4.3', infer: '0.94', gym: '89.0', ours: true },
+  { model: 'GTP, K = 2', steps: '2', train: '3.8', infer: '0.67', gym: '88.7', ours: true },
+];
+
+const ablationRows = [
+  { model: 'GTP', time: '4.26', score: '112.2 ± 0.6', ours: true },
+  { model: 'ODE solver, no score approx.', time: '5.23', score: '99.7 ± 1.7' },
+  { model: 'Fixed time grid, N = 40', time: '5.45', score: '107.4 ± 4.5' },
+  { model: 'Linear Q loss, λ = 0.01', time: '5.08', score: '111.4 ± 0.9' },
+  { model: 'Linear Q loss, λ = 0.1 or 1', time: '–', score: 'diverged' },
+  { model: 'Shortcut objective', time: '4.58', score: '76.1 ± 5.7' },
+  { model: 'Mean Flows objective', time: '6.03', score: 'diverged' },
 ];
 
 const visualResults = [
   {
-    title: 'Original dataset',
+    title: 'Dataset',
     image: '/gtp/multi-goal-dataset.webp',
-    alt: 'Original multi-goal dataset trajectories',
-    description: 'The behavior data contains four clear modes toward the four goals.',
+    alt: 'Dataset trajectories from the center to four goals',
+    description: 'Four modes',
   },
   {
     title: 'Diffusion-QL',
     image: '/gtp/multi-goal-diffusion-ql.webp',
-    alt: 'Diffusion-QL trajectories in the multi-goal environment',
-    description: 'Diffusion-style sampling covers the modes, but trajectories are visibly noisy.',
+    alt: 'Diffusion-QL trajectories toward four goals',
+    description: 'Four modes, 48 min',
   },
   {
     title: 'Consistency-AC',
     image: '/gtp/multi-goal-consistency-ac.webp',
-    alt: 'Consistency-AC trajectories in the multi-goal environment',
-    description: 'Fast consistency sampling can distort the multimodal structure.',
+    alt: 'Consistency-AC trajectories, with stray paths between the goals',
+    description: 'Stray paths, 35 min',
   },
   {
     title: 'GTP',
     image: '/gtp/multi-goal-gtp.webp',
-    alt: 'GTP trajectories in the multi-goal environment',
-    description: 'GTP preserves all four goal-reaching modes with compact trajectories.',
-  },
-];
-
-const evidenceItems = [
-  {
-    title: 'Sampling steps',
-    equation: String.raw`$$
-K=2
-$$`,
-    body: 'The two-step variant achieves a Gym average of 88.7 versus 89.0 for the five-step variant, showing that GTP does not rely on long ODE rollouts.',
-  },
-  {
-    title: 'Compute profile',
-    equation: String.raw`$$
-0.67\ \mathrm{ms}
-$$`,
-    body: 'The K = 2 variant reports 3.8 hours of training and 0.67 ms inference, compared with 7.1 hours and 1.16 ms for Diffusion-QL under the matched setup.',
-  },
-  {
-    title: 'Beyond D4RL',
-    body: 'Additional OGBench and visual-observation experiments show that the same policy formulation can extend beyond low-dimensional state inputs.',
+    alt: 'GTP trajectories toward four goals',
+    description: 'Four modes, 37 min',
   },
 ];
 ---
@@ -195,9 +210,7 @@ $$`,
 
       <p class="mx-auto mb-2 max-w-3xl text-base leading-7 text-gray-700">
         {authors.map((author: string, index: number) => (
-          <span class={author === yourName ? 'font-semibold underline decoration-gray-400 underline-offset-2' : ''}>
-            {author}{index < authors.length - 1 ? ', ' : ''}
-          </span>
+          <><span class={author === yourName ? 'font-semibold underline decoration-gray-400 underline-offset-2' : ''}>{author}</span>{index < authors.length - 1 ? ', ' : ''}</>
         ))}
       </p>
 
@@ -240,11 +253,11 @@ $$`,
       <figure class="my-8">
         <img
           src={image}
-          alt="Generative Trajectory Policies overview"
+          alt="A curved ODE trajectory from noise to data. Step-by-step solving follows it in many small steps that accumulate error, while the learned flow map jumps directly between two times."
           class="w-full rounded-md border border-gray-200 bg-white"
         />
         <figcaption class="mt-3 text-center text-sm leading-6 text-gray-600">
-          GTP learns a direct flow map across a continuous-time generative trajectory, bridging the gap between expressive diffusion policies and efficient single-step policies.
+          GTP learns the flow map itself, so sampling can jump along the trajectory instead of following it step by step.
         </figcaption>
       </figure>
     )}
@@ -254,13 +267,13 @@ $$`,
         <div>
           <h3 class="mb-4 text-2xl font-semibold text-gray-900">Overview</h3>
           <p class="text-base leading-7 text-gray-800">
-            Offline RL needs policies that can model complex, multimodal behavior while staying fast enough for practical
-            action generation. Existing generative policies tend to sit at opposite ends of this trade-off: diffusion policies
-            are expressive but slow, while consistency-style policies are fast but can lose policy quality.
+            Offline RL datasets often mix several behaviors, so the policy has to model multimodal actions and still act
+            quickly. Diffusion policies are expressive but slow to sample. Consistency policies are fast but often lose
+            quality.
           </p>
           <p class="mb-0 text-base leading-7 text-gray-800">
-            GTP resolves this by learning the full solution map of a continuous-time generative ODE. The result is a policy
-            class that preserves trajectory information while enabling short, deterministic sampling paths at inference time.
+            Both can be seen as learning parts of the same generative ODE. Generative Trajectory Policies (GTP) learn its
+            full solution map, which keeps the expressiveness and needs only a few sampling steps.
           </p>
         </div>
         <div class="rounded-md border border-gray-200 bg-gray-50 p-4">
@@ -285,24 +298,13 @@ $$`,
       </div>
     </section>
 
-    <section class="mt-10 border-t border-gray-200 pt-8">
-      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Abstract</h3>
-      <div class="blog-content">
-        <Content />
-      </div>
-    </section>
-
     <section id="method" class="mt-10 border-t border-gray-200 pt-8">
-      <h3 class="mb-3 text-2xl font-semibold text-gray-900">Method</h3>
-      <p class="mb-5 max-w-3xl text-sm leading-6 text-gray-600">
-        GTP is built around three choices: learn the trajectory map directly, stabilize supervision with a data-anchored
-        score approximation, and guide the generative objective with critic advantages.
-      </p>
+      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Method</h3>
       <div class="space-y-4">
         {methodDetails.map((item) => (
           <div class="grid gap-4 rounded-md border border-gray-200 p-4 md:grid-cols-[7rem_1fr]">
             <div class="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">{item.step}</div>
-            <div>
+            <div class="min-w-0">
               <h4 class="mb-3 text-base font-semibold text-gray-900">{item.title}</h4>
               <DisplayMath text={item.text} class="overflow-x-auto rounded bg-gray-50 px-3 py-2 text-gray-900" />
               <p class="mb-0 mt-3 text-sm leading-6 text-gray-700">{item.body}</p>
@@ -312,16 +314,11 @@ $$`,
       </div>
       <div class="mt-5 grid gap-4 md:grid-cols-2">
         {methodFigures.map((item) => (
-          <figure class="rounded-md border border-gray-200 bg-white p-3">
-            <img
-              src={item.image}
-              alt={item.alt}
-              loading="lazy"
-              class="w-full rounded border border-gray-100 bg-white"
-            />
-            <figcaption class="mt-2">
-              <div class="text-center text-sm font-semibold text-gray-800">{item.title}</div>
-              <p class="mx-auto mb-0 mt-1 max-w-sm text-center text-xs leading-5 text-gray-600">{item.caption}</p>
+          <figure class="mb-0 rounded-md border border-gray-200 bg-white p-3">
+            <img src={item.image} alt={item.alt} loading="lazy" class="w-full bg-white" />
+            <figcaption class="mt-2 text-center">
+              <div class="text-sm font-semibold text-gray-800">{item.title}</div>
+              <p class="mx-auto mb-0 mt-1 max-w-sm text-xs leading-5 text-gray-600">{item.caption}</p>
             </figcaption>
           </figure>
         ))}
@@ -330,108 +327,205 @@ $$`,
 
     <section id="results" class="mt-10 border-t border-gray-200 pt-8">
       <h3 class="mb-4 text-2xl font-semibold text-gray-900">Results</h3>
+
+      <h4 class="mb-3 text-base font-semibold text-gray-900">Offline RL on D4RL</h4>
       <div class="overflow-x-auto rounded-md border border-gray-200">
-        <table class="w-full min-w-[680px] border-collapse text-left text-sm">
+        <table class="gtp-table gtp-table-dense w-full border-collapse">
           <thead class="bg-gray-50 text-gray-700">
             <tr>
-              <th class="border-b border-gray-200 px-4 py-3 font-semibold">Setting</th>
-              <th class="border-b border-gray-200 px-4 py-3 font-semibold">GTP</th>
-              <th class="border-b border-gray-200 px-4 py-3 font-semibold">Other Models</th>
-              <th class="border-b border-gray-200 px-4 py-3 font-semibold">Takeaway</th>
+              <th class="text-left">Task</th>
+              {offlineMethods.map((name) => <th class:list={[{ 'gtp-ours-col': name === 'GTP' }]}>{name}</th>)}
             </tr>
           </thead>
           <tbody>
+            {offlineGroups.map((group) => (
+              <>
+                <tr>
+                  <td class="gtp-group-row" colspan={offlineMethods.length + 1}>{group.name}</td>
+                </tr>
+                {group.rows.map((row) => (
+                  <tr class={row.average ? 'gtp-average' : ''}>
+                    <td class="text-left">{row.task}</td>
+                    {row.scores.map((cell, index) => (
+                      <td class:list={[{ 'gtp-best': isBest(row.scores, cell), 'gtp-ours-col': index === row.scores.length - 1 }]}>
+                        {mean(cell)}{Array.isArray(cell) && <span class="gtp-std"> ± {cell[1]}</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="mb-0 mt-3 text-sm leading-6 text-gray-600">
+        Normalized scores; GTP is the mean ± std over 5 seeds with K = 5 sampling steps. Bold marks the best score in each row.
+      </p>
+
+      <h4 class="mb-3 mt-8 text-base font-semibold text-gray-900">Behavior cloning on D4RL</h4>
+      <div class="overflow-x-auto rounded-md border border-gray-200">
+        <table class="gtp-table gtp-table-dense w-full border-collapse">
+          <thead class="bg-gray-50 text-gray-700">
             <tr>
-              <td class="border-b border-gray-100 px-4 py-3 font-semibold text-gray-900" colspan="4">Behavior cloning</td>
+              <th class="text-left">Suite</th>
+              {bcMethods.map((name) => <th class:list={[{ 'gtp-ours-col': name === 'GTP-BC' }]}>{name}</th>)}
             </tr>
+          </thead>
+          <tbody>
             {bcRows.map((row) => (
               <tr>
-                <td class="border-b border-gray-100 px-4 py-3 text-gray-800">{row.suite}</td>
-                <td class="border-b border-gray-100 px-4 py-3 font-semibold text-gray-900">{row.ours}</td>
-                <td class="border-b border-gray-100 px-4 py-3 text-gray-700">
-                  <div class="gtp-model-list">
-                    {row.comparison.map((model) => (
-                      <span class="gtp-model-token">
-                        <span class="gtp-model-name">{model.name}</span>
-                        <span class="gtp-model-score">{model.score}</span>
-                      </span>
-                    ))}
-                  </div>
-                </td>
-                <td class="border-b border-gray-100 px-4 py-3 text-gray-700">{row.note}</td>
-              </tr>
-            ))}
-            <tr>
-              <td class="border-b border-gray-100 px-4 py-3 font-semibold text-gray-900" colspan="4">Policy improvement</td>
-            </tr>
-            {rlRows.map((row) => (
-              <tr>
-                <td class="border-b border-gray-100 px-4 py-3 text-gray-800">{row.suite}</td>
-                <td class="border-b border-gray-100 px-4 py-3 font-semibold text-gray-900">{row.ours}</td>
-                <td class="border-b border-gray-100 px-4 py-3 text-gray-700">
-                  <div class="gtp-model-list">
-                    {row.comparison.map((model) => (
-                      <span class="gtp-model-token">
-                        <span class="gtp-model-name">{model.name}</span>
-                        <span class="gtp-model-score">{model.score}</span>
-                      </span>
-                    ))}
-                  </div>
-                </td>
-                <td class="border-b border-gray-100 px-4 py-3 text-gray-700">{row.note}</td>
+                <td class="text-left">{row.suite}</td>
+                {row.scores.map((cell, index) => (
+                  <td class:list={[{ 'gtp-best': isBest(row.scores, cell), 'gtp-ours-col': index === row.scores.length - 1 }]}>{cell}</td>
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p class="mb-0 mt-3 text-sm leading-6 text-gray-600">
-        Scores are normalized D4RL averages reported in the paper. Full per-task results, ablations, and additional baselines are in the PDF.
+        With value guidance turned off (η = 0), GTP-BC is best on 11 of the 15 tasks.
       </p>
-    </section>
 
-    <section class="mt-10 border-t border-gray-200 pt-8">
-      <h3 class="mb-3 text-2xl font-semibold text-gray-900">Policy Visualization</h3>
-      <p class="mb-5 max-w-3xl text-sm leading-6 text-gray-600">
-        A 2D multi-goal environment gives a qualitative view of policy expressiveness. The target dataset is multimodal,
-        and the learned policy should preserve all goal-reaching modes rather than collapsing to a single direction.
+      <div class="mt-8 grid gap-x-4 gap-y-8 md:grid-cols-2">
+        <div class="min-w-0">
+          <h4 class="mb-3 text-base font-semibold text-gray-900">Recent generative policies</h4>
+          <div class="overflow-x-auto rounded-md border border-gray-200">
+            <table class="gtp-table gtp-table-compact w-full border-collapse">
+              <thead class="bg-gray-50 text-gray-700">
+                <tr>
+                  <th class="text-left">D4RL average</th>
+                  <th>Gym</th>
+                  <th>AntMaze</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentRows.map((row) => (
+                  <tr class={row.ours ? 'gtp-ours' : ''}>
+                    <td class="text-left">{row.model}</td>
+                    <td>{row.gym}</td>
+                    <td>{row.antmaze}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="mb-0 mt-3 text-sm leading-6 text-gray-600">– means no full result is available.</p>
+        </div>
+
+        <div class="min-w-0">
+          <h4 class="mb-3 text-base font-semibold text-gray-900">OGBench</h4>
+          <div class="overflow-x-auto rounded-md border border-gray-200">
+            <table class="gtp-table gtp-table-compact w-full border-collapse">
+              <thead class="bg-gray-50 text-gray-700">
+                <tr>
+                  <th class="text-left">Task</th>
+                  <th>C-AC</th>
+                  <th>FQL</th>
+                  <th>GTP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ogbenchRows.map((row) => (
+                  <tr>
+                    <td class="text-left">{row.task}</td>
+                    <td>{row.cac}</td>
+                    <td>{row.fql}</td>
+                    <td class="gtp-best gtp-ours-col">{row.gtp}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="mb-0 mt-3 text-sm leading-6 text-gray-600">
+            State tasks average 5 tasks each. Visual tasks use pixels, task 1, and 4 seeds.
+          </p>
+        </div>
+
+        <div class="min-w-0">
+          <h4 class="mb-3 text-base font-semibold text-gray-900">Efficiency</h4>
+          <div class="overflow-x-auto rounded-md border border-gray-200">
+            <table class="gtp-table gtp-table-compact w-full border-collapse">
+              <thead class="bg-gray-50 text-gray-700">
+                <tr>
+                  <th class="text-left">Model</th>
+                  <th>Steps</th>
+                  <th>Train (h)</th>
+                  <th>Infer (ms)</th>
+                  <th>Gym</th>
+                </tr>
+              </thead>
+              <tbody>
+                {efficiencyRows.map((row) => (
+                  <tr class={row.ours ? 'gtp-ours' : ''}>
+                    <td class="text-left">{row.model}</td>
+                    <td>{row.steps}</td>
+                    <td>{row.train}</td>
+                    <td>{row.infer}</td>
+                    <td>{row.gym}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="mb-0 mt-3 text-sm leading-6 text-gray-600">
+            2M training steps, batch size 256, one RTX 4090. † FQL also trains a 10-step flow policy.
+          </p>
+        </div>
+
+        <div class="min-w-0">
+          <h4 class="mb-3 text-base font-semibold text-gray-900">Ablation</h4>
+          <div class="overflow-x-auto rounded-md border border-gray-200">
+            <table class="gtp-table gtp-table-compact w-full border-collapse">
+              <thead class="bg-gray-50 text-gray-700">
+                <tr>
+                  <th class="text-left">Variant</th>
+                  <th>Train (h)</th>
+                  <th>Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ablationRows.map((row) => (
+                  <tr class={row.ours ? 'gtp-ours' : ''}>
+                    <td class="text-left">{row.model}</td>
+                    <td>{row.time}</td>
+                    <td>{row.score}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="mb-0 mt-3 text-sm leading-6 text-gray-600">hopper-medium-expert, 5 seeds.</p>
+        </div>
+      </div>
+
+      <h4 class="mb-2 mt-8 text-base font-semibold text-gray-900">Multi-goal toy environment</h4>
+      <p class="mb-4 max-w-3xl text-sm leading-6 text-gray-600">
+        The data reaches four goals from the center, so a good policy should keep all four directions.
+        Times are the compute times reported in the paper.
       </p>
-      <div class="grid gap-4 md:grid-cols-2">
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
         {visualResults.map((item) => (
-          <figure class="rounded-md border border-gray-200 bg-white p-3">
-            <img
-              src={item.image}
-              alt={item.alt}
-              loading="lazy"
-              class="w-full rounded border border-gray-100 bg-white"
-            />
+          <figure class="mb-0 rounded-md border border-gray-200 bg-white p-2">
+            <img src={item.image} alt={item.alt} loading="lazy" class="w-full bg-white" />
             <figcaption class="mt-2 text-center">
               <div class="text-sm font-semibold text-gray-800">{item.title}</div>
-              <p class="mx-auto mb-0 mt-1 max-w-sm text-xs leading-5 text-gray-600">{item.description}</p>
+              <p class="mb-0 mt-1 text-xs leading-5 text-gray-600">{item.description}</p>
             </figcaption>
           </figure>
         ))}
       </div>
-      <p class="mb-0 mt-4 rounded-md border border-gray-200 bg-gray-50 p-4 text-sm leading-6 text-gray-700">
-        The key point is mode preservation: in this toy environment, a strong generative policy should not collapse to one
-        goal or smear probability mass across the space. GTP keeps the four-way structure while avoiding long iterative
-        diffusion sampling.
-      </p>
     </section>
 
-    <section class="mt-10 border-t border-gray-200 pt-8">
-      <h3 class="mb-4 text-2xl font-semibold text-gray-900">Additional Evidence</h3>
-      <div class="grid gap-4 md:grid-cols-3">
-        {evidenceItems.map((item) => (
-          <div class="rounded-md border border-gray-200 p-4">
-            <h4 class="mb-2 text-base font-semibold text-gray-900">{item.title}</h4>
-            {'equation' in item && item.equation && (
-              <DisplayMath text={item.equation} class="mb-3 overflow-x-auto rounded bg-gray-50 px-3 py-2 text-gray-900" />
-            )}
-            <p class="mb-0 text-sm leading-6 text-gray-700">{item.body}</p>
-          </div>
-        ))}
-      </div>
-    </section>
+    {relatedPost && (
+      <section class="mt-10 border-t border-gray-200 pt-8">
+        <h3 class="mb-4 text-2xl font-semibold text-gray-900">Related post</h3>
+        <a href={getBlogPostHref(relatedPost)} class="gtp-post rounded-md border border-gray-200 p-4">
+          <div class="text-base font-semibold leading-snug text-gray-900">{relatedPost.data.title}</div>
+          <p class="mb-0 mt-2 text-sm leading-6 text-gray-600">{relatedPost.data.description}</p>
+        </a>
+      </section>
+    )}
 
     <section id="citation" class="mt-10 border-t border-gray-200 pt-8">
       <h3 class="mb-4 text-2xl font-semibold text-gray-900">Citation</h3>
@@ -446,6 +540,18 @@ $$`,
 </BasicLayout>
 
 <style>
+  .gtp-project-page :global(a.gtp-post) {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .gtp-project-page :global(a.gtp-post:hover) {
+    border-color: #d1d5db;
+    background: #f9fafb;
+  }
+
   .gtp-project-page :global(a.gtp-muted-link) {
     color: #6b7280;
     text-decoration: none;
@@ -500,35 +606,116 @@ $$`,
     text-underline-offset: 0.18em;
   }
 
-  .gtp-model-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
+  /* Keep the four section links on one line on phones */
+  @media (max-width: 480px) {
+    .gtp-project-page :global(a.gtp-section-link) {
+      padding: 0 0.5rem;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+    }
   }
 
-  .gtp-model-token {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.35rem;
+  /* Tables: first column left-aligned, numbers right-aligned so digits line up */
+  .gtp-table {
+    font-size: 0.875rem;
+  }
+
+  .gtp-table th,
+  .gtp-table td {
+    border-bottom: 1px solid #f3f4f6;
+    padding: 0.55rem 0.75rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.35rem;
-    background: #f9fafb;
-    padding: 0.2rem 0.48rem;
-    color: #374151;
   }
 
-  .gtp-model-name {
+  .gtp-table th {
+    border-bottom-color: #e5e7eb;
+    font-weight: 600;
+  }
+
+  .gtp-table .text-left {
+    text-align: left;
+  }
+
+  .gtp-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .gtp-table-dense {
+    font-size: 0.8rem;
+  }
+
+  .gtp-table-dense th,
+  .gtp-table-dense td {
+    padding: 0.45rem 0.4rem;
+  }
+
+  .gtp-table-dense th:first-child,
+  .gtp-table-dense td:first-child {
+    padding-left: 0.75rem;
+  }
+
+  .gtp-table-dense th:last-child,
+  .gtp-table-dense td:last-child {
+    padding-right: 0.75rem;
+  }
+
+  /* The wide tables scroll on phones; keep the GTP column in view */
+  .gtp-table-dense .gtp-ours-col {
+    position: sticky;
+    right: 0;
+    box-shadow: inset 1px 0 0 #e5e7eb;
+  }
+
+  .gtp-table-compact {
+    font-size: 0.8rem;
+  }
+
+  @media (max-width: 480px) {
+    .gtp-table-compact {
+      font-size: 0.75rem;
+    }
+
+    .gtp-table-compact th,
+    .gtp-table-compact td {
+      padding: 0.5rem 0.4rem;
+    }
+  }
+
+  .gtp-table td.gtp-group-row {
+    padding-top: 0.8rem;
+    text-align: left;
     font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #4b5563;
+    color: #6b7280;
   }
 
-  .gtp-model-score {
-    font-size: 0.86rem;
+  .gtp-table .gtp-ours-col,
+  .gtp-table tr.gtp-ours td {
+    background: #f9fafb;
+    color: #111827;
+  }
+
+  .gtp-table tr.gtp-ours td,
+  .gtp-table tr.gtp-average td:first-child {
+    font-weight: 600;
+  }
+
+  .gtp-table tr.gtp-average td {
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .gtp-table td.gtp-best {
     font-weight: 700;
     color: #111827;
+  }
+
+  .gtp-std {
+    font-size: 0.7rem;
+    font-weight: 400;
+    color: #6b7280;
   }
 </style>
