@@ -1,464 +1,587 @@
 ---
-// Flow map vs. ODE solver on a 1D toy problem, with the same noise and the same number of network calls.
-// Left: Euler steps follow the local slope and drift off the trajectory. Right: flow map jumps stay on it.
-// Everything is computed in utils/toy-flow; without JavaScript the finished 2-call state is shown.
+// One noise sample, two ways to reach an action with the same number of network calls:
+// Euler steps follow the local slope, flow map jumps move along the exact trajectory.
+// The shading is the density of a toy 1D flow (utils/toy-flow). It loops through a few noise
+// samples, and the noise handle can be dragged. Without JavaScript the finished 2-call state is shown.
+import { deflateSync } from 'node:zlib';
 import {
   DEFAULT_STEPS,
-  MODES,
-  MODE_SD,
-  STARTS,
+  RANGE,
   STEP_CHOICES,
-  VIEW,
+  density,
   drawPath,
   flowMapPoints,
-  outward,
+  makeScale,
   polyline,
-  px,
-  py,
   solverPoints,
   trajectory,
 } from '../utils/toy-flow';
 
-const exact = STARTS.map(trajectory);
-const context = [-2.1, -1.3, -0.6, -0.12, 0.12, 0.65, 1.4, 2.15].map((z) => polyline(trajectory(z), 8));
-
-// Density outlines beside the plot: the two actions on the left, Gaussian noise on the right.
-const ys = Array.from({ length: 121 }, (_, i) => -VIEW.range + (i / 120) * 2 * VIEW.range);
-const outline = (density: (y: number) => number, x0: number, width: number) => {
-  const peak = Math.max(...ys.map(density));
-  const points = ys.map((y) => `L${(x0 + (density(y) / peak) * width).toFixed(1)} ${py(y).toFixed(1)}`).join('');
-  return `M${x0} ${py(ys[0]).toFixed(1)}${points}L${x0} ${py(ys[ys.length - 1]).toFixed(1)}Z`;
+// ---- Density image: a small RGBA PNG made at build time and stretched smoothly by the browser ----
+const cols = 320;
+const rows = 160;
+const crc32 = (data: Buffer) => {
+  let c = ~0;
+  for (const byte of data) {
+    c ^= byte;
+    for (let k = 0; k < 8; k += 1) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return ~c >>> 0;
 };
-const dataShape = outline((y) => MODES.reduce((s, m) => s + Math.exp(-((y - m) ** 2) / (2 * MODE_SD ** 2)), 0), px(0) - 6, -26);
-const noiseShape = outline((y) => Math.exp(-(y ** 2) / 2), px(1) + 6, 24);
-
-const panels = [
-  {
-    id: 'solver',
-    title: 'ODE solver',
-    note: 'Each call gives the local slope.',
-    bow: 0,
-    paths: STARTS.map((z) => solverPoints(z, DEFAULT_STEPS)),
-    label: 'Solver samples with a few steps drift off the exact trajectories, and some end between the two actions.',
-  },
-  {
-    id: 'map',
-    title: 'Flow map (GTP)',
-    note: 'Each call jumps along the trajectory.',
-    bow: 0.12,
-    paths: exact.map((points) => flowMapPoints(points, DEFAULT_STEPS)),
-    label: 'Flow map samples jump between points of the exact trajectories and end on one of the two actions.',
-  },
+const chunk = (type: string, body: Buffer) => {
+  const data = Buffer.concat([Buffer.from(type, 'latin1'), body]);
+  const out = Buffer.alloc(data.length + 8);
+  out.writeUInt32BE(body.length, 0);
+  data.copy(out, 4);
+  out.writeUInt32BE(crc32(data), data.length + 4);
+  return out;
+};
+const stops = [
+  [255, 255, 255],
+  [226, 233, 252],
+  [176, 194, 246],
+  [122, 146, 236],
 ];
-const axisY = VIEW.height - VIEW.bottom + 6;
+const shade = (v: number) => {
+  const s = Math.min(0.9999, Math.max(0, v)) * (stops.length - 1);
+  const i = Math.floor(s);
+  return stops[i].map((c, k) => Math.round(c + (stops[i + 1][k] - c) * (s - i)));
+};
+const pixels = Buffer.alloc(rows * (1 + cols * 3));
+for (let c = 0; c < cols; c += 1) {
+  const t = (c + 0.5) / cols;
+  const column = Array.from({ length: rows }, (_, r) => density(RANGE - ((r + 0.5) / rows) * 2 * RANGE, t));
+  const peak = Math.max(...column);
+  // Each column is scaled to its own peak; the noise side is kept a little lighter.
+  column.forEach((d, r) => shade((d / peak) ** 0.8 * (1 - 0.38 * t)).forEach((v, k) => (pixels[r * (1 + cols * 3) + 1 + c * 3 + k] = v)));
+}
+const header = Buffer.alloc(13);
+header.writeUInt32BE(cols, 0);
+header.writeUInt32BE(rows, 4);
+header.set([8, 2, 0, 0, 0], 8);
+const heatmap = `data:image/png;base64,${Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  chunk('IHDR', header),
+  chunk('IDAT', deflateSync(pixels, { level: 9 })),
+  chunk('IEND', Buffer.alloc(0)),
+]).toString('base64')}`;
+
+// ---- Static first state ----
+const scale = makeScale(814, 300);
+const start = 0.35;
+const exact = trajectory(start);
+const solver = drawPath(solverPoints(start, DEFAULT_STEPS), DEFAULT_STEPS, scale);
+const map = drawPath(flowMapPoints(exact, DEFAULT_STEPS), DEFAULT_STEPS, scale, 0.13);
+const streams = [-2.2, -1.7, -1.25, -0.85, -0.5, -0.2, -0.04, 0.04, 0.2, 0.5, 0.85, 1.25, 1.7, 2.2];
 ---
 
-<div class="fmd" data-fmd>
-  <div class="fmd-top">
-    <div class="fmd-title font-display">Same noise, same number of network calls</div>
+<figure class="fmd" data-fmd>
+  <div class="fmd-bar">
+    <div class="fmd-legend">
+      <span class="fmd-key fmd-key-map">Flow map (GTP)</span>
+      <span class="fmd-key fmd-key-solver">ODE solver</span>
+    </div>
     <div class="fmd-controls">
       <div class="fmd-steps" role="group" aria-label="Network calls per sample">
-        <span class="fmd-steps-label" aria-hidden="true">Calls</span>
         {STEP_CHOICES.map((k) => (
-          <button type="button" class="fmd-step" data-fmd-steps={k} aria-pressed={k === DEFAULT_STEPS ? 'true' : 'false'}>{k}</button>
+          <button type="button" class="fmd-step" data-fmd-steps={k} aria-pressed={k === DEFAULT_STEPS ? 'true' : 'false'}>
+            {k}<span class="fmd-step-unit">{k === 1 ? ' call' : ' calls'}</span>
+          </button>
         ))}
       </div>
-      <button type="button" class="fmd-replay" data-fmd-replay>↻ Replay</button>
+      <button type="button" class="fmd-toggle" data-fmd-toggle aria-label="Pause animation">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path data-fmd-icon d="M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z" /></svg>
+      </button>
     </div>
   </div>
 
-  <div class="fmd-panels">
-    {panels.map((panel) => (
-      <div class={`fmd-panel fmd-${panel.id}`} data-fmd-panel={panel.id} data-bow={panel.bow}>
-        <div class="fmd-panel-head">
-          <span class="fmd-panel-title">{panel.title}</span>
-          <span class="fmd-panel-note">{panel.note}</span>
-        </div>
-        <svg viewBox={`0 0 ${VIEW.width} ${VIEW.height}`} role="img" aria-label={panel.label}>
-          <path class="fmd-density" d={dataShape} />
-          <path class="fmd-density" d={noiseShape} />
-          <path class="fmd-grid" data-fmd-grid d="" />
-          {context.map((d) => <path class="fmd-context" d={d} />)}
-          {exact.map((points) => <path class="fmd-exact" d={polyline(points, 4)} />)}
-          {exact.map((points) => <circle class="fmd-target" cx={px(0)} cy={py(points[points.length - 1].x)} r="5" />)}
-          {panel.paths.map((points) => {
-            const { line, dots, head } = drawPath(points, DEFAULT_STEPS, outward(points, panel.bow));
-            return (
-              <g data-fmd-sample>
-                <path class="fmd-line" d={line} />
-                <path class="fmd-dots" d={dots} />
-                <circle class="fmd-head" cx={head.x} cy={head.y} r="4.5" />
-              </g>
-            );
-          })}
-          <text x={px(0)} y={axisY + 14} text-anchor="middle">action</text>
-          <text x={px(1)} y={axisY + 14} text-anchor="middle">noise</text>
-          <text class="fmd-dir" x={(px(0) + px(1)) / 2} y={axisY + 14} text-anchor="middle">← sampling</text>
-        </svg>
-      </div>
-    ))}
-  </div>
+  <svg
+    class="fmd-plot"
+    data-fmd-plot
+    viewBox={`0 0 ${scale.width} ${scale.height}`}
+    role="group"
+    aria-label="Samples moving from noise on the right to an action on the left. Flow map jumps end on one of two good actions; a solver with few steps can end between them."
+  >
+    <defs>
+      <clipPath id="fmd-clip"><rect data-fmd-clip x={scale.x0} y="0" width={scale.x1 - scale.x0} height={scale.height} rx="8" /></clipPath>
+    </defs>
+    <g clip-path="url(#fmd-clip)">
+      <image data-fmd-heat href={heatmap} x={scale.x0} y="0" width={scale.x1 - scale.x0} height={scale.height} preserveAspectRatio="none" />
+      {streams.map((z) => <path class="fmd-stream" data-fmd-stream={z} d={polyline(trajectory(z), scale, 8)} />)}
+    </g>
+    <path class="fmd-exact" data-fmd-exact d={polyline(exact, scale)} />
+    <g data-fmd-past></g>
+    <g class="fmd-solver" data-fmd-solver>
+      <path class="fmd-line" d={solver.line} />
+      <path class="fmd-dots" d={solver.dots} />
+      <circle class="fmd-head" cx={solver.head.x} cy={solver.head.y} r="5.5" />
+    </g>
+    <g class="fmd-map" data-fmd-map>
+      <path class="fmd-casing" d={map.line} />
+      <path class="fmd-line" d={map.line} />
+      <path class="fmd-dots" d={map.dots} />
+      <circle class="fmd-head" cx={map.head.x} cy={map.head.y} r="6" />
+    </g>
+    <g
+      class="fmd-handle"
+      data-fmd-handle
+      role="slider"
+      tabindex="0"
+      aria-label="Noise sample"
+      aria-orientation="vertical"
+      aria-valuemin="-2.1"
+      aria-valuemax="2.1"
+      aria-valuenow={start}
+      transform={`translate(${scale.x1} ${scale.y(start)})`}
+    >
+      <circle class="fmd-handle-hit" r="22" />
+      <circle class="fmd-handle-ring" r="8" />
+      <path class="fmd-handle-arrows" d="M16 -5l4 -5l4 5M16 5l4 5l4 -5" />
+    </g>
+  </svg>
 
-  <div class="fmd-status">
-    <span data-fmd-status aria-live="polite">Two solver calls leave some samples between the actions. Two jumps land on them.</span>
-    <span class="fmd-counter" data-fmd-counter></span>
-  </div>
-  <p class="fmd-foot">
-    Toy 1D data with two good actions, exact trajectories in grey. This flow map is exact; GTP trains a network to
-    approximate it.
-  </p>
-</div>
+  <div class="fmd-axis" aria-hidden="true"><span>action</span><span>noise</span></div>
+  <figcaption class="fmd-caption">
+    Same noise, same number of network calls. Drag the noise point to try others.
+    <span class="fmd-note">Toy 1D flow with two good actions. This flow map is exact; GTP learns an approximation of it.</span>
+  </figcaption>
+</figure>
 
 <script>
   import {
     DEFAULT_STEPS,
-    STARTS,
-    VIEW,
     drawPath,
     flowMapPoints,
-    outward,
-    px,
+    makeScale,
+    polyline,
     solverPoints,
     trajectory,
     type Point,
   } from '../utils/toy-flow';
 
-  const messages: Record<number, string> = {
-    1: 'One solver call sends every sample to the average of the two actions. One jump already lands on them.',
-    2: 'Two solver calls leave some samples between the actions. Two jumps land on them.',
-    5: 'Five solver calls get close. The jumps end where they did before.',
-    20: 'With 20 calls the solver nearly matches the exact endpoints.',
-  };
+  const BOW = 0.13;
+  const LIMIT = 2.1;
+  const NOISES = [0.35, -1.15, 1.55, -0.28, 0.8, -1.8, 0.15, -0.6];
+  const PLAY = 'M5 2.8v10.4L13 8z';
+  const PAUSE = 'M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z';
 
   document.querySelectorAll<HTMLElement>('[data-fmd]').forEach((root) => {
+    const find = <T extends Element>(name: string) => root.querySelector<T>(`[data-fmd-${name}]`)!;
+    const plot = find<SVGSVGElement>('plot');
+    const boxes = [find<SVGElement>('clip'), find<SVGElement>('heat')];
+    const streams = Array.from(root.querySelectorAll<SVGPathElement>('[data-fmd-stream]')).map((el) => ({
+      el,
+      points: trajectory(Number(el.dataset.fmdStream)),
+    }));
+    const exactPath = find<SVGPathElement>('exact');
+    const past = find<SVGGElement>('past');
+    const handle = find<SVGGElement>('handle');
+    const toggle = find<HTMLButtonElement>('toggle');
+    const icon = find<SVGPathElement>('icon');
     const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-fmd-steps]'));
-    const replay = root.querySelector<HTMLButtonElement>('[data-fmd-replay]')!;
-    const status = root.querySelector<HTMLElement>('[data-fmd-status]')!;
-    const counter = root.querySelector<HTMLElement>('[data-fmd-counter]')!;
-    const grids = Array.from(root.querySelectorAll<SVGPathElement>('[data-fmd-grid]'));
-    const exact = STARTS.map(trajectory);
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-fmd-panel]')).map((el) => ({
-      isMap: el.dataset.fmdPanel === 'map',
-      bow: Number(el.dataset.bow),
-      samples: Array.from(el.querySelectorAll<SVGGElement>('[data-fmd-sample]')).map((g) => ({
-        line: g.querySelector<SVGPathElement>('.fmd-line')!,
+    const layer = (name: string) => {
+      const g = find<SVGGElement>(name);
+      return {
+        lines: Array.from(g.querySelectorAll<SVGPathElement>('.fmd-line, .fmd-casing')),
         dots: g.querySelector<SVGPathElement>('.fmd-dots')!,
         head: g.querySelector<SVGCircleElement>('.fmd-head')!,
         points: [] as Point[],
-      })),
-    }));
+      };
+    };
+    const solver = layer('solver');
+    const map = layer('map');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    let scale = makeScale(814, 300);
     let steps = DEFAULT_STEPS;
+    let index = 0;
+    let noise = NOISES[0];
+    let exact: Point[] = [];
+    let progress = steps;
+    let landed: { kind: 'map' | 'solver'; x: number }[] = [];
+    let playing = !reduceMotion;
+    let visible = false;
     let frame = 0;
 
-    const setSteps = (k: number) => {
-      steps = k;
-      buttons.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.fmdSteps) === k)));
-      panels.forEach((panel) =>
-        panel.samples.forEach((sample, i) => {
-          sample.points = panel.isMap ? flowMapPoints(exact[i], k) : solverPoints(STARTS[i], k);
-        }),
-      );
-      const lines = Array.from({ length: k + 1 }, (_, i) => `M${px(i / k).toFixed(1)} ${VIEW.top}V${VIEW.height - VIEW.bottom}`);
-      grids.forEach((grid) => grid.setAttribute('d', lines.join('')));
+    const drawLayer = (target: typeof solver, bow: number) => {
+      const d = drawPath(target.points, progress, scale, bow);
+      target.lines.forEach((line) => line.setAttribute('d', d.line));
+      target.dots.setAttribute('d', d.dots);
+      target.head.setAttribute('cx', d.head.x.toFixed(1));
+      target.head.setAttribute('cy', d.head.y.toFixed(1));
+    };
+    const draw = () => {
+      drawLayer(solver, 0);
+      drawLayer(map, BOW);
+    };
+    // Endpoints of earlier samples stay as small marks beside the action edge.
+    const drawPast = () => {
+      past.innerHTML = landed
+        .map(({ kind, x }) => `<circle class="fmd-past-${kind}" cx="${scale.x0 - (kind === 'map' ? 12 : 23)}" cy="${scale.y(x).toFixed(1)}" r="3"/>`)
+        .join('');
+    };
+    const setNoise = (z: number) => {
+      noise = z;
+      exact = trajectory(z);
+      solver.points = solverPoints(z, steps);
+      map.points = flowMapPoints(exact, steps);
+      exactPath.setAttribute('d', polyline(exact, scale));
+      handle.setAttribute('transform', `translate(${scale.x1} ${scale.y(z).toFixed(1)})`);
+      handle.setAttribute('aria-valuenow', z.toFixed(2));
+    };
+    const layout = () => {
+      const { width, height } = plot.getBoundingClientRect();
+      if (!width || !height) return;
+      scale = makeScale(width, height);
+      plot.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      boxes.forEach((el) => {
+        el.setAttribute('x', String(scale.x0));
+        el.setAttribute('width', String(scale.x1 - scale.x0));
+        el.setAttribute('height', String(height));
+      });
+      streams.forEach(({ el, points }) => el.setAttribute('d', polyline(points, scale, 8)));
+      setNoise(noise);
+      draw();
+      drawPast();
     };
 
-    const draw = (progress: number) => {
-      panels.forEach((panel) =>
-        panel.samples.forEach(({ line, dots, head, points }) => {
-          const d = drawPath(points, progress, outward(points, panel.bow));
-          line.setAttribute('d', d.line);
-          dots.setAttribute('d', d.dots);
-          head.setAttribute('cx', d.head.x.toFixed(1));
-          head.setAttribute('cy', d.head.y.toFixed(1));
-        }),
-      );
+    const stop = () => cancelAnimationFrame(frame);
+    const setPlaying = (on: boolean) => {
+      playing = on;
+      icon.setAttribute('d', on ? PAUSE : PLAY);
+      toggle.setAttribute('aria-label', on ? 'Pause animation' : 'Play animation');
+      stop();
+      if (on && visible) run();
     };
-
-    const finish = () => {
-      draw(steps);
-      counter.textContent = `${steps} / ${steps} calls`;
-      status.textContent = messages[steps];
-    };
-
-    const play = () => {
-      cancelAnimationFrame(frame);
-      if (reduceMotion) return finish();
-      // Fewer calls get more time each, so every setting plays in about 2 to 4 seconds.
-      const move = { 1: 1300, 2: 1000, 5: 560, 20: 150 }[steps] ?? 400;
-      const rest = steps > 5 ? 20 : 220;
-      let start = 0;
-      draw(0);
-      counter.textContent = `0 / ${steps} calls`;
-      status.textContent = 'Both sides start from the same noise.';
+    const run = () => {
+      stop();
+      // Fewer calls get more time each, so every setting takes about two to three seconds.
+      const move = { 1: 1500, 2: 1050, 5: 480, 20: 125 }[steps] ?? 400;
+      const rest = steps > 5 ? 0 : 160;
+      const lead = 350;
+      const hold = 1500;
+      let begin = 0;
+      progress = 0;
+      draw();
       const tick = (now: number) => {
-        start ||= now + 450;
-        const elapsed = Math.max(0, now - start);
-        const done = Math.floor(elapsed / (move + rest));
-        if (done >= steps) return finish();
-        const u = Math.min(1, (elapsed - done * (move + rest)) / move);
-        draw(done + u * u * (3 - 2 * u));
-        counter.textContent = `${done + (u === 1 ? 1 : 0)} / ${steps} calls`;
+        begin ||= now;
+        const elapsed = now - begin - lead;
+        const total = steps * (move + rest);
+        if (elapsed >= total + hold) {
+          index = (index + 1) % NOISES.length;
+          landed = [
+            ...landed,
+            { kind: 'map' as const, x: map.points[steps].x },
+            { kind: 'solver' as const, x: solver.points[steps].x },
+          ].slice(-24);
+          drawPast();
+          setNoise(NOISES[index]);
+          run();
+          return;
+        }
+        const done = Math.min(steps, Math.floor(Math.max(0, elapsed) / (move + rest)));
+        const u = Math.min(1, Math.max(0, elapsed - done * (move + rest)) / move);
+        progress = done >= steps ? steps : done + u * u * (3 - 2 * u);
+        draw();
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
     };
 
+    // Dragging or arrow keys pause the loop and show the finished paths for the chosen noise.
+    const pick = (z: number) => {
+      if (playing) setPlaying(false);
+      progress = steps;
+      setNoise(Math.max(-LIMIT, Math.min(LIMIT, z)));
+      draw();
+    };
+    const pointerValue = (event: PointerEvent) => scale.value(event.clientY - plot.getBoundingClientRect().top);
+    handle.addEventListener('pointerdown', (event) => {
+      handle.setPointerCapture(event.pointerId);
+      pick(pointerValue(event));
+    });
+    handle.addEventListener('pointermove', (event) => {
+      if (handle.hasPointerCapture(event.pointerId)) pick(pointerValue(event));
+    });
+    handle.addEventListener('keydown', (event) => {
+      const delta = { ArrowUp: 0.1, ArrowRight: 0.1, ArrowDown: -0.1, ArrowLeft: -0.1 }[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      pick(noise + delta);
+    });
+
     buttons.forEach((button) =>
       button.addEventListener('click', () => {
-        setSteps(Number(button.dataset.fmdSteps));
-        play();
+        steps = Number(button.dataset.fmdSteps);
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+        landed = [];
+        drawPast();
+        setNoise(noise);
+        progress = steps;
+        draw();
+        if (playing) run();
       }),
     );
-    replay.addEventListener('click', play);
-    setSteps(DEFAULT_STEPS);
+    toggle.addEventListener('click', () => setPlaying(!playing));
 
-    if (reduceMotion) {
-      finish();
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          observer.disconnect();
-          play();
-        }
+    setPlaying(playing);
+    new ResizeObserver(layout).observe(plot);
+    new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (!playing) return;
+        if (visible) run();
+        else stop();
       },
-      { threshold: 0.3 },
-    );
-    observer.observe(root);
+      { threshold: 0.25 },
+    ).observe(plot);
   });
 </script>
 
 <style>
   .fmd {
-    border: 1px solid #e5e7eb;
-    border-radius: 0.75rem;
-    background: linear-gradient(180deg, #fbfbfd 0%, #ffffff 60%);
-    padding: 1.25rem 1.35rem 1.1rem;
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    --map: #e5484d;
+    --solver: #1f2937;
+    margin: 0;
   }
 
-  .fmd-solver {
-    --tone: #0284c7;
-  }
-
-  .fmd-map {
-    --tone: #dc2626;
-  }
-
-  .fmd-top {
+  .fmd-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem 1rem;
-    margin-bottom: 1rem;
+    gap: 0.6rem 1rem;
+    margin-bottom: 0.9rem;
   }
 
-  .fmd-title {
-    font-size: 1.2rem;
+  .fmd-legend,
+  .fmd-controls {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+  }
+
+  .fmd-controls {
+    gap: 0.5rem;
+  }
+
+  .fmd-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.875rem;
     font-weight: 600;
-    line-height: 1.3;
     color: #111827;
   }
 
-  .fmd-controls,
+  .fmd-key::before {
+    content: '';
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 999px;
+    background: var(--solver);
+  }
+
+  .fmd-key-map::before {
+    background: var(--map);
+  }
+
   .fmd-steps {
     display: flex;
-    align-items: center;
-    gap: 0.6rem;
+    border-radius: 0.5rem;
+    padding: 3px;
+    background: #f3f4f6;
   }
 
-  .fmd-steps {
-    gap: 0;
-    border: 1px solid #d1d5db;
-    border-radius: 999px;
-    padding: 2px;
-    background: #fff;
-  }
-
-  .fmd-steps-label {
-    padding: 0 0.35rem 0 0.65rem;
-    font-size: 0.75rem;
+  .fmd-step {
+    border-radius: 0.35rem;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.78rem;
     font-weight: 600;
     color: #6b7280;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.15s ease, background-color 0.15s ease;
   }
 
-  .fmd-step,
-  .fmd-replay {
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #1f2937;
+  .fmd-step:hover {
+    color: #111827;
+  }
+
+  .fmd-step-unit {
+    display: none;
+  }
+
+  .fmd-step[aria-pressed='true'] {
+    background: #fff;
+    color: #111827;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
+  }
+
+  .fmd-step[aria-pressed='true'] .fmd-step-unit {
+    display: inline;
+  }
+
+  .fmd-toggle {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 0.5rem;
+    color: #4b5563;
     cursor: pointer;
     transition: background-color 0.15s ease;
   }
 
-  .fmd-step {
-    min-width: 1.9rem;
-    padding: 0.2rem 0.45rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .fmd-replay {
-    border: 1px solid #d1d5db;
-    padding: 0.28rem 0.8rem;
-    background: #fff;
-  }
-
-  .fmd-step:hover,
-  .fmd-replay:hover {
+  .fmd-toggle:hover {
     background: #f3f4f6;
   }
 
-  .fmd-step[aria-pressed='true'] {
-    background: #111827;
-    color: #fff;
+  .fmd-toggle svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
   }
 
-  .fmd-panels {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.9rem;
-  }
-
-  .fmd-panel {
-    border: 1px solid #e5e7eb;
-    border-radius: 0.5rem;
-    padding: 0.65rem 0.6rem 0.3rem;
-    background: #fff;
-  }
-
-  .fmd-panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.55rem;
-    padding: 0 0.25rem;
-  }
-
-  .fmd-panel-title {
-    font-size: 0.88rem;
-    font-weight: 700;
-    color: var(--tone);
-  }
-
-  .fmd-panel-note {
-    font-size: 0.78rem;
-    color: #6b7280;
-  }
-
-  .fmd svg {
+  .fmd-plot {
     display: block;
     width: 100%;
-    height: auto;
+    height: clamp(230px, 34vw, 310px);
+    overflow: visible;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
-  .fmd svg path {
+  .fmd-plot path {
     fill: none;
   }
 
-  .fmd svg text {
-    font-size: 12px;
-    font-weight: 600;
-    fill: #4b5563;
-  }
-
-  .fmd svg .fmd-dir {
-    font-weight: 400;
-    fill: #9ca3af;
-  }
-
-  .fmd svg .fmd-density {
-    fill: #e5e7eb;
-  }
-
-  .fmd-grid {
-    stroke: #e5e7eb;
-    stroke-dasharray: 2 3;
-  }
-
-  .fmd-context {
-    stroke: #eceef1;
-    stroke-width: 1.2;
+  .fmd-stream {
+    stroke: #fff;
+    stroke-opacity: 0.55;
+    stroke-width: 1;
   }
 
   .fmd-exact {
-    stroke: #b6bcc6;
-    stroke-width: 1.6;
-  }
-
-  .fmd-target {
-    fill: #fff;
-    stroke: #6b7280;
-    stroke-width: 1.4;
+    stroke: #4c5fb8;
+    stroke-opacity: 0.55;
+    stroke-width: 1.5;
   }
 
   .fmd-line {
-    stroke: var(--tone);
-    stroke-width: 1.8;
+    stroke-linecap: round;
     stroke-linejoin: round;
   }
 
-  /* Dashed arcs: a jump skips the points in between */
-  .fmd-map .fmd-line {
-    stroke-dasharray: 5 3;
-  }
-
-  .fmd-dots {
-    stroke: var(--tone);
-    stroke-width: 5;
+  .fmd-casing {
+    stroke: #fff;
+    stroke-opacity: 0.85;
+    stroke-width: 6;
     stroke-linecap: round;
   }
 
+  .fmd-dots {
+    stroke-linecap: round;
+  }
+
+  .fmd-solver .fmd-line {
+    stroke: var(--solver);
+    stroke-width: 1.8;
+  }
+
+  .fmd-solver .fmd-dots {
+    stroke: var(--solver);
+    stroke-width: 6;
+  }
+
+  .fmd-map .fmd-line {
+    stroke: var(--map);
+    stroke-width: 2.6;
+  }
+
+  .fmd-map .fmd-dots {
+    stroke: var(--map);
+    stroke-width: 8;
+  }
+
   .fmd-head {
-    fill: var(--tone);
     stroke: #fff;
-    stroke-width: 1.2;
+    stroke-width: 2;
   }
 
-  .fmd-status {
+  .fmd-solver .fmd-head {
+    fill: var(--solver);
+  }
+
+  .fmd-map .fmd-head {
+    fill: var(--map);
+  }
+
+  .fmd-plot :global(.fmd-past-map) {
+    fill: var(--map);
+    fill-opacity: 0.45;
+  }
+
+  .fmd-plot :global(.fmd-past-solver) {
+    fill: var(--solver);
+    fill-opacity: 0.35;
+  }
+
+  .fmd-handle {
+    cursor: ns-resize;
+    touch-action: none;
+    outline: none;
+  }
+
+  .fmd-handle-hit {
+    fill: transparent;
+  }
+
+  .fmd-handle-ring {
+    fill: #fff;
+    stroke: #111827;
+    stroke-width: 2;
+  }
+
+  .fmd-handle-arrows {
+    stroke: #9ca3af;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .fmd-handle:hover .fmd-handle-arrows,
+  .fmd-handle:focus-visible .fmd-handle-arrows {
+    stroke: #111827;
+  }
+
+  .fmd-handle:focus-visible .fmd-handle-ring {
+    stroke: #2563eb;
+    stroke-width: 3;
+  }
+
+  .fmd-axis {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
     justify-content: space-between;
-    gap: 0.25rem 1rem;
-    margin-top: 0.8rem;
-    font-size: 0.85rem;
-    line-height: 1.45;
-    color: #374151;
-  }
-
-  .fmd-counter {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.74rem;
-    color: #6b7280;
-    white-space: nowrap;
-  }
-
-  .fmd-foot {
-    margin: 0.4rem 0 0;
-    font-size: 0.75rem;
-    line-height: 1.5;
+    margin-top: 0.45rem;
+    padding: 0 0.5rem 0 1.4rem;
+    font-size: 0.78rem;
+    font-weight: 600;
     color: #6b7280;
   }
 
-  @media (max-width: 640px) {
-    .fmd {
-      padding: 1rem 0.9rem;
-    }
+  .fmd-caption {
+    max-width: 44rem;
+    margin: 0.75rem auto 0;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: #4b5563;
+  }
 
-    .fmd-panels {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    /* Room for the longest message, so the page does not jump while it plays */
-    .fmd-status {
-      min-height: 5.2rem;
-      align-content: flex-start;
-    }
+  .fmd-note {
+    display: block;
+    font-size: 0.78rem;
+    color: #6b7280;
   }
 </style>
