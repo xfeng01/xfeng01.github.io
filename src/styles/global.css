@@ -2,11 +2,14 @@
 @import "tailwindcss";
 /* 博客和私密空间共用的浮动目录样式 */
 @import "./toc.css";
+/* 文章正文里的结论、对比、例子三种强调块 */
+@import "./blog-blocks.css";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   /* 站名和首页小节标题用的衬线体 */
-  --font-display: "Source Serif 4", ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  /* 中文字形排在西文后面单独兜底，否则 Windows 上会落到宋体加粗 */
+  --font-display: "Source Serif 4", ui-serif, Georgia, Cambria, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "Microsoft YaHei", serif;
 }
 
 body {
@@ -20,7 +23,7 @@ h2 {
   @apply text-2xl font-semibold mb-4;
 }
 .blog-content h2 {
-  @apply mt-8 mb-3 text-[1.42rem] font-semibold leading-tight text-gray-900;
+  @apply font-display mt-8 mb-3 text-[1.42rem] font-semibold leading-tight text-gray-900;
 }
 .blog-content h2:first-child {
   @apply mt-0;
@@ -83,7 +86,7 @@ pre code {
 }
 
 blockquote {
-  @apply my-6 border-l-2 border-gray-300 pl-4 text-gray-600 italic;
+  @apply my-6 border-l-2 border-gray-300 pl-4 text-gray-600;
 }
 
 blockquote p:last-child {

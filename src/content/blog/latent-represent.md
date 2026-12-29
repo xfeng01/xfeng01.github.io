@@ -42,17 +42,21 @@ $$
 
 最核心的一个体会是：
 
-$$
-\boxed{\text{Reconstruction is easy. Diffusion is not.}}
-$$
+<div class="claim claim-lead">
+
+<span class="c-rec">Reconstruction</span> is easy. <span class="c-gen">Diffusion</span> is not.
+
+</div>
 
 也就是说，重建文本很容易，但在这个表示上做好 diffusion 并不容易。
 
 更难的问题已经不只是“语言应该被压缩多少”，而是：
 
-$$
-\boxed{\text{What should a continuous language latent actually represent?}}
-$$
+<div class="claim claim-lead">
+
+What should a continuous language latent actually represent?
+
+</div>
 
 一个 continuous language latent，到底应该表示什么？
 
@@ -95,41 +99,60 @@ $$
 
 一个 learned 192-dimensional bottleneck，仍然可以做到几乎完美的 reconstruction。在我的一个实验里，learned 192-dimensional representation 的 oracle language-model perplexity 几乎和原来的高维 latent 一样，而且可以精确恢复超过 99.9% 的 tokens。
 
-> 所以，难的不是 autoencoding，而是 diffusion。
+<div class="claim">
+
+所以，难的不是 <span class="c-rec">autoencoding</span>，而是 <span class="c-gen">diffusion</span>。
+
+</div>
 
 ## 2 Reconstruction 更好，generation 反而可能差很多
 
 最重要的一个反例，来自两个不同的 192-dimensional representations。
 
-先对原始 latent 做一个简单的 PCA projection。reconstruction 变差了：
+<div class="compare">
+<div>
+<p class="block-label">PCA-192</p>
+
+先对原始 latent 做一个简单的 PCA projection。<span class="c-rec">reconstruction</span> 变差了：
 
 $$
 \text{Oracle PPL}\approx55.7,
 $$
 
-但 diffusion generation 明显变好了：
+但 diffusion <span class="c-gen">generation</span> 明显变好了：
 
 $$
 \text{Generated PPL}\approx394.
 $$
 
-之后，我训练了一个 learned 192-dimensional bottleneck。它的 reconstruction 大幅改善：
+</div>
+<div>
+<p class="block-label">Learned-192</p>
+
+之后，我训练了一个 learned 192-dimensional bottleneck。它的 <span class="c-rec">reconstruction</span> 大幅改善：
 
 $$
 55.7\rightarrow30.8.
 $$
 
-这个表示几乎是无损的。但生成文本的质量却差了很多：
+这个表示几乎是无损的。但<span class="c-gen">生成文本</span>的质量却差了很多：
 
 $$
-394\rightarrow3000+.
+394\rightarrow3000{+}.
 $$
+
+</div>
+</div>
 
 这些 samples 并不是陷入了重复循环。实际上，它们的 token diversity 往往更高，repetition 反而更低。只是生成出来的文本成了 word salad：词都在，但拼在一起没有连贯的意思。
 
 这是第一个让我很明确地意识到下面这件事的实验：
 
-> reconstruction quality 不是 generative quality 的可靠 proxy。
+<div class="claim">
+
+<span class="c-rec">reconstruction quality</span> 不是 <span class="c-gen">generative quality</span> 的可靠 proxy。
+
+</div>
 
 learned representation 成了一个更好的 codec，却成了一个差得多的 diffusion state。
 
@@ -151,7 +174,11 @@ $$
 
 但 unconditional generation 反而变差。这说明一个更一般的问题：
 
-> latent space 里的 Euclidean closeness，不等于这个表示适合 generation。
+<div class="claim">
+
+latent space 里的 Euclidean closeness，不等于这个表示适合 generation。
+
+</div>
 
 diffusion model 在 MSE 上可以更接近 target latent，但它生成出来的 latent configuration，仍然可能被 decoder 解读成很差的文本。
 
@@ -166,15 +193,11 @@ PCA 的实验让这件事更清楚了。
 
 于是，我们可以看到一个很明确的三方 trade-off：
 
-$$
-\boxed{
-\text{Rate}
-\;\longleftrightarrow\;
-\text{Reconstruction Distortion}
-\;\longleftrightarrow\;
-\text{Transport Difficulty}.
-}
-$$
+<div class="claim claim-lead">
+
+Rate $\longleftrightarrow$ Reconstruction Distortion $\longleftrightarrow$ Transport Difficulty.
+
+</div>
 
 - 信息太多，prior 很难学。
 - 信息太少，decoder 得到的 condition 又不够。
@@ -184,11 +207,19 @@ $$
 
 一个 learned 192-dimensional bottleneck，可以在同样的 nominal dimension 里，几乎恢复所有被 PCA 丢掉的信息。encoder 只是把信息重新组织成了一个更高效的连续编码。所以：
 
-> dimension 不等于 information rate。
+<div class="claim">
+
+dimension 不等于 information rate。
+
+</div>
 
 而且，即使知道 effective rate，也还不足以描述这个问题。
 
-> 信息是*怎样被组织起来的*，同样很重要。
+<div class="claim">
+
+信息是*怎样被组织起来的*，同样很重要。
+
+</div>
 
 ## 5 Local robustness 不等于 global transport
 
@@ -210,7 +241,11 @@ diffusion 可以匹配 latent space 的很多 marginal statistics，却仍然无
 
 所以，这里又有一个很重要的区别：
 
-> local robustness 不意味着 global transportability。
+<div class="claim">
+
+local robustness 不意味着 global transportability。
+
+</div>
 
 ## 6 Decoder 也是问题的一部分
 
@@ -226,13 +261,11 @@ generated latent 完全一样。变化的只有 decoder。
 
 所以：
 
-$$
-\boxed{
-\text{A decoder optimized for clean latents}
-\neq
-\text{a decoder robust to generated latents}.
-}
-$$
+<div class="claim claim-lead">
+
+A decoder optimized for clean latents $\neq$ a decoder robust to generated latents.
+
+</div>
 
 一个在 clean latents 上优化得很好的 decoder，不一定能稳定地处理 generated latents。
 
@@ -274,7 +307,11 @@ decoder 训练时看到的是 $z_{\mathrm{clean}}$，推理时接收的却是 $z
 
 真正一直有效的判断方式，反而更简单：
 
-> 对 generated latent 做一点小扰动，看看实际推理时生成的文本有没有变好。
+<div class="claim">
+
+对 generated latent 做一点小扰动，看看实际推理时生成的文本有没有变好。
+
+</div>
 
 比如，做一个小的 causal intervention：
 
@@ -288,7 +325,11 @@ $$
 
 稍微减弱一个待检验的 latent relationship，就可以比较稳定地识别出哪些关系真的在损害 generation。这个判断在不同 sampling seeds，以及独立训练的 diffusion priors 上，都可以成立。
 
-> 有用的信号，不是静态的 sensitivity，而是一个小的 intervention 能不能真的改善 inference 时的 generation。
+<div class="claim">
+
+有用的信号，不是静态的 sensitivity，而是一个小的 intervention 能不能真的改善 inference 时的 generation。
+
+</div>
 
 ## 9 从 causal diagnosis 到 latent calibration
 
@@ -387,7 +428,11 @@ $$
 
 所以，整个思路是：
 
-> **先用 causal interventions 找出 latent space 里应该改什么，再训练一个小 adapter，复现这些修改带来的 decoder behavior。**
+<div class="claim">
+
+**先用 causal interventions 找出 latent space 里应该改什么，再训练一个小 adapter，复现这些修改带来的 decoder behavior。**
+
+</div>
 
 对于已经识别出的那一类 latent mismatch，这个方法的效果比我预想的好。adapter 很小，diffusion model 和 decoder 都保持 frozen，而且 improvement 可以迁移到独立训练的 diffusion priors 上。
 
@@ -409,47 +454,55 @@ $$
 z
 =
 \underbrace{
-z_{\mathrm{semantic/predictive}}
+\textcolor{#0f766e}{z_{\mathrm{semantic/predictive}}}
 }_{\text{information genuinely needed for generation}}
 +
 \underbrace{
-z_{\mathrm{exact\ lexical}}
+\textcolor{#9a5b13}{z_{\mathrm{exact\ lexical}}}
 }_{\text{information mainly needed to reproduce this exact text}}.
 $$
 
-一部分信息是 generation 真正需要的 semantic/predictive information；另一部分信息，主要是为了精确复现这段特定文本而保留的 lexical information。
+一部分信息是 generation 真正需要的 <span class="c-gen">semantic/predictive information</span>；另一部分信息，主要是为了精确复现这段特定文本而保留的 <span class="c-rec">lexical information</span>。
 
 这里是一个概念性的分解，不一定意味着 latent space 里真的存在两个正交子空间。
 
 关键在于，普通的 reconstruction objective 不区分这两类信息。只要一条 lexical information 可以降低 cross entropy，encoder 就有动力把它保留下来。
 
+<div class="compare">
+<div class="is-rec">
+<p class="block-label">Reconstruction latent</p>
+
 所以，一个 reconstruction latent 回答的更像是：
 
-> 这段文本具体是什么？
+**这段文本具体是什么？**
+
+</div>
+<div class="is-gen">
+<p class="block-label">Generative latent</p>
 
 但一个 generative latent，可能需要回答另一个问题：
 
-> 在生成一个合理的 continuation 之前，有哪些事情需要先被决定？
+**在生成一个合理的 continuation 之前，有哪些事情需要先被决定？**
+
+</div>
+</div>
 
 这是两个不同的目标。
 
 ## 11 也许 exact reconstruction 就不是正确的目标
 
-假设一个 semantic state 要表达的是：
+<div class="example">
+<p class="block-label">例子</p>
 
-> 说明这个方法相对于 baseline 有性能提升。
+假设一个 semantic state 要表达的是：<samp>说明这个方法相对于 baseline 有性能提升。</samp>
 
-decoder 可以合理地生成：
+decoder 可以合理地生成：<samp>Our method substantially outperforms the baseline.</samp>
 
-> Our method substantially outperforms the baseline.
+也可以是：<samp>The model achieves significantly better performance.</samp>
 
-也可以是：
+或者：<samp>Evaluation shows clear gains over the baseline.</samp>
 
-> The model achieves significantly better performance.
-
-或者：
-
-> Evaluation shows clear gains over the baseline.
+</div>
 
 如果它们都是同一个 state 的合理表达，为什么 latent 一定要区分它们？
 
@@ -503,25 +556,32 @@ $$
 
 因此，它不能编码 $x_k$ 最后具体会用什么措辞。它只能总结 context 里对预测接下来内容有用的信息。
 
+<div class="compare">
+<div class="is-rec">
+<p class="block-label">Compressed answer</p>
+
 从概念上看，$z_k$ 更像是：
 
 $$
-\boxed{
 z_k
 \approx
 \text{“what this block is”}
-}
 $$
+
+</div>
+<div class="is-gen">
+<p class="block-label">Predictive state</p>
 
 而 $s_k$ 更像是：
 
 $$
-\boxed{
 s_k
 \approx
 \text{“what the next block should be like”}.
-}
 $$
+
+</div>
+</div>
 
 也就是从“这个 block 是什么”，变成“下一个 block 应该是什么样”。
 
@@ -559,7 +619,11 @@ fixed-window predictive state 可能更容易建模，但又可能丢掉 long-ra
 
 但现在看来，更有用的问题是：
 
-> 如果一个 continuous language latent 的目的是 generation，而不是 reconstruction，它到底应该表示什么？
+<div class="claim claim-lead">
+
+如果一个 continuous language latent 的目的是 <span class="c-gen">generation</span>，而不是 <span class="c-rec">reconstruction</span>，它到底应该表示什么？
+
+</div>
 
 - 一个可以完美 reconstruction 的 latent，可能只是一个很好的“压缩答案”。
 - 一个 generative state，则应该包含在语言被具体表达出来之前，必须先决定的信息。

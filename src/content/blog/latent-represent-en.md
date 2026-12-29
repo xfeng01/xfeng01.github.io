@@ -43,20 +43,20 @@ After spending a lot of time testing this idea, I now think this intuition is ba
 
 The central lesson is:
 
-$$
-\boxed{\text{Reconstruction is easy. Diffusion is not.}}
-$$
+<div class="claim claim-lead">
+
+<span class="c-rec">Reconstruction</span> is easy. <span class="c-gen">Diffusion</span> is not.
+
+</div>
 
 And the harder question is no longer simply how much we should compress language.
 It is:
 
-$$
-\boxed{\text{What should a continuous language latent actually represent?}}
-$$
+<div class="claim claim-lead">
 
+What should a continuous language latent actually represent?
 
-
-
+</div>
 
 ## 1 Reconstruction is surprisingly easy
 
@@ -95,44 +95,64 @@ As long as the information reduces token cross entropy, the reconstruction objec
 
 A learned 192-dimensional bottleneck can still reconstruct almost perfectly. In one of my experiments, a learned 192-dimensional representation achieved nearly the same oracle language-model perplexity as the original high-dimensional latent and recovered more than 99.9% of tokens exactly.
 
-> So the autoencoding problem was not hard. The diffusion problem was.
+<div class="claim">
+
+So the <span class="c-rec">autoencoding</span> problem was not hard. The <span class="c-gen">diffusion</span> problem was.
+
+</div>
 
 
 ## 2 Better reconstruction can make generation much worse
 
 The most important counterexample came from comparing two different 192-dimensional representations.
 
-A simple PCA projection of the original latent degraded reconstruction:
+<div class="compare">
+<div>
+<p class="block-label">PCA-192</p>
+
+A simple PCA projection of the original latent degraded <span class="c-rec">reconstruction</span>:
 
 $$
 \text{Oracle PPL}\approx55.7,
 $$
 
-but diffusion generation improved substantially:
+but diffusion <span class="c-gen">generation</span> improved substantially:
 
 $$
 \text{Generated PPL}\approx394.
 $$
 
+</div>
+<div>
+<p class="block-label">Learned-192</p>
+
 Then I trained a learned 192-dimensional bottleneck.
-Its reconstruction improved dramatically:
+Its <span class="c-rec">reconstruction</span> improved dramatically:
 
 $$
 55.7\rightarrow30.8.
 $$
 
 It was almost lossless.
-But its generated text became dramatically worse:
+But its <span class="c-gen">generated text</span> became dramatically worse:
 
 $$
-394\rightarrow3000+.
+394\rightarrow3000{+}.
 $$
+
+</div>
+</div>
 
 The samples were not collapsing into repetitive loops. In fact, token diversity was often higher and repetition lower.
 They were simply word salad.
 
 This was the first very strong sign that
-> reconstruction quality is not a reliable proxy for generative quality.
+
+<div class="claim">
+
+<span class="c-rec">reconstruction quality</span> is not a reliable proxy for <span class="c-gen">generative quality</span>.
+
+</div>
 
 The learned representation had become a better codec and a much worse diffusion state.
 
@@ -155,7 +175,11 @@ $$
 
 but unconditional generation got worse. This suggests a broader lesson:
 
-> Euclidean closeness in latent space is not the same as generative compatibility.
+<div class="claim">
+
+Euclidean closeness in latent space is not the same as generative compatibility.
+
+</div>
 
 A diffusion model can be closer to the target latent in MSE while still producing a latent configuration that the decoder interprets badly.
 
@@ -171,15 +195,11 @@ Here, I use "rate" loosely to refer to how much information the latent can retai
 
 This produced a clear three-way trade-off:
 
-$$
-\boxed{
-\text{Rate}
-\;\longleftrightarrow\;
-\text{Reconstruction Distortion}
-\;\longleftrightarrow\;
-\text{Transport Difficulty}.
-}
-$$
+<div class="claim claim-lead">
+
+Rate $\longleftrightarrow$ Reconstruction Distortion $\longleftrightarrow$ Transport Difficulty.
+
+</div>
 
 - Too much information makes the prior difficult.
 - Too little information makes the decoder under-conditioned.
@@ -190,11 +210,19 @@ But even this is not the whole story.
 
 A learned 192-dimensional bottleneck could recover almost all of the lost information and still fit into the same nominal dimension. The encoder simply reorganized the information into a more efficient continuous code. So:
 
-> dimension is not information rate.
+<div class="claim">
+
+dimension is not information rate.
+
+</div>
 
 And even effective rate is not enough to characterize the problem.
 
-> How the information is *organized* matters.
+<div class="claim">
+
+How the information is *organized* matters.
+
+</div>
 
 
 
@@ -219,7 +247,12 @@ The latent space behaved almost like an error-correcting code:
 Diffusion could match many marginal statistics of the latent space while still failing to reproduce the correct joint distribution across latent features and blocks.
 
 So another lesson emerged:
-> local robustness does not imply global transportability.
+
+<div class="claim">
+
+local robustness does not imply global transportability.
+
+</div>
 
 
 
@@ -237,13 +270,12 @@ The generated latent was exactly the same. Only the decoder had changed.
 The clean-only decoder had become better at exploiting fine-grained details of the clean latent representation that diffusion-generated latents could not reliably reproduce.
 
 So:
-$$
-\boxed{
-\text{A decoder optimized for clean latents}
-\neq
-\text{a decoder robust to generated latents}.
-}
-$$
+
+<div class="claim claim-lead">
+
+A decoder optimized for clean latents $\neq$ a decoder robust to generated latents.
+
+</div>
 
 
 
@@ -290,7 +322,11 @@ One direction could have very large decoder curvature, large prior error, and la
 
 The metric that consistently worked was much simpler:
 
-> perturb the generated latent a little and see whether the actual serving text gets better.
+<div class="claim">
+
+perturb the generated latent a little and see whether the actual serving text gets better.
+
+</div>
 
 A small causal intervention,
 
@@ -304,7 +340,11 @@ $$
 
 that slightly weakened a candidate latent relationship could consistently identify which relationships actually hurt generation, across different sampling seeds and independently trained diffusion priors.
 
-> The useful signal was not static sensitivity, but whether a small intervention actually improved generation at inference time.
+<div class="claim">
+
+The useful signal was not static sensitivity, but whether a small intervention actually improved generation at inference time.
+
+</div>
 
 
 
@@ -339,7 +379,7 @@ Importantly, the correction does not need to be large. In fact, partially weaken
 
 ### Learning the correction automatically
 
-The intervention above gives us a useful correction rule \(C\), but applying a hand-designed rule is not very satisfying.
+The intervention above gives us a useful correction rule $C$, but applying a hand-designed rule is not very satisfying.
 
 So the next step is to train a small adapter
 
@@ -404,7 +444,11 @@ The first term keeps the adapter grounded by optimizing reconstruction on clean 
 
 So the overall idea is:
 
-> **use causal interventions to discover what should change in latent space, then train a small adapter to reproduce the resulting decoder behavior.**
+<div class="claim">
+
+**use causal interventions to discover what should change in latent space, then train a small adapter to reproduce the resulting decoder behavior.**
+
+</div>
 
 This worked surprisingly well for the particular latent mismatch we had identified. The adapter was small, the diffusion model and decoder remained frozen, and the improvement transferred across independently trained diffusion priors.
 
@@ -428,11 +472,11 @@ $$
 z
 =
 \underbrace{
-z_{\mathrm{semantic/predictive}}
+\textcolor{#0f766e}{z_{\mathrm{semantic/predictive}}}
 }_{\text{information genuinely needed for generation}}
 +
 \underbrace{
-z_{\mathrm{exact\ lexical}}
+\textcolor{#9a5b13}{z_{\mathrm{exact\ lexical}}}
 }_{\text{information mainly needed to reproduce this exact text}}.
 $$
 
@@ -440,34 +484,43 @@ This is a conceptual decomposition, not necessarily a literal orthogonal subspac
 
 The important point is that ordinary reconstruction does not distinguish the two.
 If a piece of lexical information lowers cross entropy, the encoder has an incentive to preserve it.
+
+<div class="compare">
+<div class="is-rec">
+<p class="block-label">Reconstruction latent</p>
+
 So a reconstruction latent answers something like:
 
-> What exactly was this text?
+**What exactly was this text?**
+
+</div>
+<div class="is-gen">
+<p class="block-label">Generative latent</p>
 
 But a generative latent may need to answer a different question:
 
-> What needs to be decided before a reasonable continuation can be produced?
+**What needs to be decided before a reasonable continuation can be produced?**
+
+</div>
+</div>
 
 These are not the same objective.
 
 
 ## 11 Maybe exact reconstruction is the wrong goal
 
-Suppose the semantic state says:
+<div class="example">
+<p class="block-label">Example</p>
 
-> report that the method improves performance over the baseline.
+Suppose the semantic state says: <samp>report that the method improves performance over the baseline.</samp>
 
-A decoder could reasonably produce:
+A decoder could reasonably produce: <samp>Our method substantially outperforms the baseline.</samp>
 
-> Our method substantially outperforms the baseline.
+or: <samp>The model achieves significantly better performance.</samp>
 
-or:
+or: <samp>Evaluation shows clear gains over the baseline.</samp>
 
-> The model achieves significantly better performance.
-
-or:
-
-> Evaluation shows clear gains over the baseline.
+</div>
 
 If all of these are reasonable realizations of the same state, why should the latent distinguish them?
 
@@ -524,23 +577,28 @@ Here $s_k$ never sees the exact future block.
 It cannot encode the precise realization of $x_k$.
 It can only summarize information from the context that is useful for predicting what should come next. Conceptually:
 
+<div class="compare">
+<div class="is-rec">
+<p class="block-label">Compressed answer</p>
+
 $$
-\boxed{
 z_k
 \approx
 \text{“what this block is”}
-}
 $$
 
-versus
+</div>
+<div class="is-gen">
+<p class="block-label">Predictive state</p>
 
 $$
-\boxed{
 s_k
 \approx
 \text{“what the next block should be like”}.
-}
 $$
+
+</div>
+</div>
 
 A predictive state might contain things like:
 
@@ -578,7 +636,11 @@ I started with:
 
 The more useful question now seems to be:
 
-> What should a continuous language latent represent if its purpose is generation rather than reconstruction?
+<div class="claim claim-lead">
+
+What should a continuous language latent represent if its purpose is <span class="c-gen">generation</span> rather than <span class="c-rec">reconstruction</span>?
+
+</div>
 
 - A latent that reconstructs perfectly may simply be a very good compressed answer.
 - A generative state should instead contain the information that must be decided before language is realized.

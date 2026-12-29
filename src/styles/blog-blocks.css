@@ -1,0 +1,166 @@
+/*
+ * 文章正文里的三种强调块，加上普通引用块，各管一种角色：
+ *
+ *   .claim            结论。加 .claim-lead 是同一角色的大号版，留给全文的核心论点和关键公式
+ *   .compare          两件事并排对比。子元素加 .is-rec / .is-gen 时带概念色
+ *   .example          例子。例句本身用 <samp> 包起来
+ *   blockquote        其余的：别人的话、提出的问题、后来被推翻的想法
+ *
+ * 在 Markdown 里直接写 <div class="claim">，标签和正文之间要空一行，
+ * 这样里面的加粗、公式才会照常渲染。
+ */
+
+.blog-content {
+  /* 概念色：reconstruction 一侧和 generation 一侧。避开蓝色，免得和链接混淆。
+     公式里用 \textcolor 写的是同样的色值，改这里时要一起改。 */
+  --c-rec: #9a5b13;
+  --c-gen: #0f766e;
+}
+
+.blog-content .c-rec,
+.blog-content .c-gen {
+  font-weight: 600;
+}
+
+.blog-content .c-rec {
+  color: var(--c-rec);
+}
+
+.blog-content .c-gen {
+  color: var(--c-gen);
+}
+
+/* 结论 */
+.blog-content .claim {
+  border-left: 3px solid #111827;
+  margin: 1.25rem 0;
+  padding: 0.0625rem 0 0.0625rem 1rem;
+}
+
+.blog-content .claim p {
+  color: #111827;
+  font-weight: 600;
+  margin: 0;
+}
+
+.blog-content .claim-lead {
+  border-bottom: 1px solid #111827;
+  border-left: 0;
+  border-top: 1px solid #111827;
+  margin: 1.5rem 0;
+  padding: 0.875rem 0;
+  text-align: center;
+}
+
+.blog-content .claim-lead p {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.blog-content .claim-lead .katex-display {
+  margin: 0;
+}
+
+/* 对比。卡片用 subgrid 共享行高，某一边多折一行时，两边的数字仍然对齐。
+   span 5 是卡片里最多的行数（标签 + 两组「文字 + 公式」），用不满的行高度为 0。 */
+.blog-content .compare {
+  column-gap: 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 1.5rem 0;
+}
+
+.blog-content .compare > div {
+  background-color: #f9fafb;
+  border-top: 3px solid #d1d5db;
+  display: grid;
+  grid-row: span 5;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  padding: 0.75rem 1rem;
+}
+
+.blog-content .compare > .is-rec {
+  background-color: #fbf6ee;
+  border-top-color: var(--c-rec);
+}
+
+.blog-content .compare > .is-gen {
+  background-color: #eff7f5;
+  border-top-color: var(--c-gen);
+}
+
+.blog-content .compare p {
+  font-size: 0.93rem;
+  line-height: 1.65;
+  margin-bottom: 0.5rem;
+}
+
+.blog-content .compare > div > :last-child {
+  margin-bottom: 0;
+}
+
+.blog-content .compare .katex-display {
+  font-size: 0.93rem;
+  margin: 0.5rem 0;
+}
+
+@media (max-width: 640px) {
+  .blog-content .compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .blog-content .compare > div + div {
+    margin-top: 0.75rem;
+  }
+
+  .blog-content .compare .katex-display {
+    font-size: 0.8rem;
+  }
+}
+
+/* 例子 */
+.blog-content .example {
+  background-color: #f9fafb;
+  border-left: 3px solid #d1d5db;
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+}
+
+.blog-content .example p {
+  color: #6b7280;
+  font-size: 0.93rem;
+  line-height: 1.65;
+  margin-bottom: 0.25rem;
+}
+
+.blog-content .example > :last-child {
+  margin-bottom: 0;
+}
+
+.blog-content .example samp {
+  color: #111827;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* 卡片上方的小标签 */
+.blog-content .compare .block-label,
+.blog-content .example .block-label {
+  color: #6b7280;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  margin-bottom: 0.5rem;
+}
+
+.blog-content .compare > .is-rec .block-label {
+  color: var(--c-rec);
+}
+
+.blog-content .compare > .is-gen .block-label {
+  color: var(--c-gen);
+}
