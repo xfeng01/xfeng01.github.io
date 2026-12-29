@@ -29,7 +29,11 @@ The reason we use $Q_{\pi_{\text{old}}}$ is that policy improvement is usually a
 
 So the objective means:
 
-> On states visited by the old policy, assign higher probability to actions that are better relative to the old policy.
+<div class="claim">
+
+On states visited by the old policy, assign higher probability to actions that are better relative to the old policy.
+
+</div>
 
 In practice, we usually use advantage instead of the absolute $Q$ value:
 
@@ -76,6 +80,8 @@ $$
 
 So the policy improvement surrogate can be written as:
 
+<div class="claim claim-lead">
+
 $$
 \max_\theta
 \mathbb{E}
@@ -83,6 +89,8 @@ $$
 r(\theta)A(s,a)
 \right]
 $$
+
+</div>
 
 ## 2. PPO: Clipping the Policy Ratio
 
@@ -122,13 +130,28 @@ $$
 
 The intuition behind clipping is straightforward.
 
+<div class="compare">
+<div>
+<p class="block-label">Good action</p>
+
 If $A_t>0$, the action is good, so the new policy should increase its probability. But when $r_t(\theta)>1+\epsilon$, the probability has already increased too much, so PPO stops rewarding this direction.
+
+</div>
+<div>
+<p class="block-label">Bad action</p>
 
 If $A_t<0$, the action is bad, so the new policy should decrease its probability. But when $r_t(\theta)<1-\epsilon$, the probability has already decreased too much, so PPO also limits further movement.
 
+</div>
+</div>
+
 So the core of PPO is:
 
-> Use the ratio to measure the probability change, use advantage to decide the direction, and use clipping to control the update size.
+<div class="claim">
+
+Use the ratio to measure the probability change, use advantage to decide the direction, and use clipping to control the update size.
+
+</div>
 
 ### 2.1 PPO for LLMs: Actions Are Tokens
 
@@ -223,7 +246,11 @@ Here, $V_\phi(s_t)$ is a baseline. It estimates the average return the model can
 
 More precisely:
 
-> PPO usually does not explicitly learn a $Q$-function. It uses sampled return as an estimate of $Q$, and learns a $V$-function to turn raw return into lower-variance advantage.
+<div class="claim">
+
+PPO usually does not explicitly learn a $Q$-function. It uses sampled return as an estimate of $Q$, and learns a $V$-function to turn raw return into lower-variance advantage.
+
+</div>
 
 This is one reason PPO is expensive for LLM post-training: besides the policy model, it often needs a value model / critic, and may also involve a reference model and a reward model.
 
@@ -234,7 +261,7 @@ GRPO can be viewed as a simplification of PPO. It keeps the policy ratio and PPO
 In PPO, advantage has the form:
 
 $$
-A_t = G_t - V(s_t)
+A_t = G_t - \textcolor{#9a5b13}{V(s_t)}
 $$
 
 where $V(s_t)$ must be trained separately.
@@ -258,7 +285,7 @@ A_i
 =
 R_i
 -
-\frac{1}{G}\sum_{j=1}^G R_j
+\textcolor{#0f766e}{\frac{1}{G}\sum_{j=1}^G R_j}
 $$
 
 Sometimes this is further normalized:
@@ -267,7 +294,7 @@ $$
 A_i
 =
 \frac{
-R_i-\mathrm{mean}(R_1,\dots,R_G)
+R_i-\textcolor{#0f766e}{\mathrm{mean}(R_1,\dots,R_G)}
 }{
 \mathrm{std}(R_1,\dots,R_G)
 }
@@ -275,7 +302,11 @@ $$
 
 This advantage means:
 
-> For the same prompt, how much better is this response than the other responses in the group?
+<div class="claim">
+
+For the same prompt, how much better is this response than the other responses in the group?
+
+</div>
 
 GRPO can still use a PPO-like ratio objective. For token $y_{i,t}$ in response $y_i$, the ratio is:
 
@@ -291,18 +322,38 @@ $$
 
 So the main difference between PPO and GRPO is how advantage is estimated:
 
-- PPO: $A_t = G_t - V(s_t)$, so it needs a value model.
-- GRPO: $A_i = R_i - \mathrm{mean}(R_1,\dots,R_G)$, so it does not need a value model.
+<div class="compare">
+<div class="is-a">
+<p class="block-label">PPO</p>
+
+$A_t = G_t - \textcolor{#9a5b13}{V(s_t)}$, so it needs a value model.
+
+</div>
+<div class="is-b">
+<p class="block-label">GRPO</p>
+
+$A_i = R_i - \textcolor{#0f766e}{\mathrm{mean}(R_1,\dots,R_G)}$, so it does not need a value model.
+
+</div>
+</div>
 
 The core idea of GRPO is:
 
-> Still use policy ratios for policy improvement, but estimate advantage from the relative quality of multiple responses to the same prompt.
+<div class="claim">
+
+Still use policy ratios for policy improvement, but estimate advantage from the <span class="c-b">relative quality of multiple responses to the same prompt</span>.
+
+</div>
 
 This is why GRPO fits math and code tasks well. These tasks often allow multiple samples per prompt, and a rule-based verifier can provide outcome rewards cheaply.
 
 ## 4. DPO: Policy Improvement Without Explicit Rollout
 
 Besides PPO and GRPO, DPO is another common preference optimization method for LLM post-training. Its starting point is different.
+
+<div class="compare">
+<div>
+<p class="block-label">PPO / GRPO</p>
 
 PPO and GRPO usually follow this pipeline:
 
@@ -311,13 +362,22 @@ PPO and GRPO usually follow this pipeline:
 3. Estimate advantage.
 4. Improve the policy through a policy ratio objective.
 
+</div>
+<div>
+<p class="block-label">DPO</p>
+
 DPO directly uses preference data:
 
 $$
 (x, y_w, y_l)
 $$
 
-where $y_w$ is the preferred response, and $y_l$ is the rejected response. DPO wants the model to prefer $y_w$ over $y_l$ relative to a reference model. Equivalently, it wants the following difference to be larger:
+where $y_w$ is the preferred response, and $y_l$ is the rejected response.
+
+</div>
+</div>
+
+DPO wants the model to prefer $y_w$ over $y_l$ relative to a reference model. Equivalently, it wants the following difference to be larger:
 
 $$
 \log \frac{\pi_\theta(y_w|x)}{\pi_{\text{ref}}(y_w|x)}
@@ -341,12 +401,18 @@ $$
 \right)
 $$
 
+<div class="claim">
+
 Intuitively, DPO also performs policy improvement: it increases the relative probability of the preferred response and decreases the relative probability of the rejected response, while the reference model controls how far the policy moves.
+
+</div>
 
 Unlike PPO and GRPO, DPO does not need rollout-based advantage estimation, and it does not explicitly train a reward model. It is closer to offline preference optimization: learn directly from preference pairs that chosen should be more likely than rejected.
 
 A simple comparison is:
 
-- PPO: uses policy samples + reward, needs rollout and a value model, and uses token-level advantage as the main signal.
-- GRPO: uses group samples + reward, needs rollout but not a value model, and uses group-relative reward as the main signal.
-- DPO: uses preference pairs, needs neither rollout nor a value model, and uses chosen vs. rejected preference as the main signal.
+| Method | Data | Rollout | Value model | Main signal |
+| --- | --- | --- | --- | --- |
+| **PPO** | policy samples + reward | yes | yes | token-level advantage |
+| **GRPO** | group samples + reward | yes | no | group-relative reward |
+| **DPO** | preference pairs | no | no | chosen vs. rejected preference |

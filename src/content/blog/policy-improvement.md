@@ -29,7 +29,11 @@ $$
 
 因此，这个 objective 的意思是：
 
-> 在旧 policy 遇到的 states 上，让新 policy 把更高概率分给相对旧 policy 更好的 actions。
+<div class="claim">
+
+在旧 policy 遇到的 states 上，让新 policy 把更高概率分给相对旧 policy 更好的 actions。
+
+</div>
 
 实际优化时，通常不用 $Q$ 的绝对值，而是用 advantage：
 
@@ -76,6 +80,8 @@ $$
 
 所以 policy improvement 的 surrogate objective 可以写成：
 
+<div class="claim claim-lead">
+
 $$
 \max_\theta
 \mathbb{E}
@@ -83,6 +89,8 @@ $$
 r(\theta)A(s,a)
 \right]
 $$
+
+</div>
 
 ## 2. PPO：在 policy ratio 上加 clipping，限制更新幅度
 
@@ -121,12 +129,29 @@ r_t(\theta)
 $$
 
 clipping 的含义很简单：
-- 如果 $A_t>0$，说明这个 action 好，新 policy 应该提高它的概率；但当 $r_t(\theta)>1+\epsilon$，概率已经提高太多，PPO 就不再继续奖励这个方向。
-- 如果 $A_t<0$，说明这个 action 不好，新 policy 应该降低它的概率；但当 $r_t(\theta)<1-\epsilon$，概率已经降低太多，PPO 也会限制继续下降。
+
+<div class="compare">
+<div>
+<p class="block-label">好的 action</p>
+
+如果 $A_t>0$，说明这个 action 好，新 policy 应该提高它的概率；但当 $r_t(\theta)>1+\epsilon$，概率已经提高太多，PPO 就不再继续奖励这个方向。
+
+</div>
+<div>
+<p class="block-label">不好的 action</p>
+
+如果 $A_t<0$，说明这个 action 不好，新 policy 应该降低它的概率；但当 $r_t(\theta)<1-\epsilon$，概率已经降低太多，PPO 也会限制继续下降。
+
+</div>
+</div>
 
 所以 PPO 的核心是：
 
-> 用 ratio 表示新旧 policy 的概率变化，用 advantage 决定变化方向，再用 clipping 限制变化幅度。
+<div class="claim">
+
+用 ratio 表示新旧 policy 的概率变化，用 advantage 决定变化方向，再用 clipping 限制变化幅度。
+
+</div>
 
 ### 2.1 PPO 在 LLM 里：action 是 token
 
@@ -219,7 +244,11 @@ $$
 
 所以更准确地说：
 
-> PPO 通常不显式学习 $Q$-function，而是用 sampled return 作为 $Q$ 的估计；真正额外学习的是 $V$-function，用来把 raw return 转成低方差的 advantage。
+<div class="claim">
+
+PPO 通常不显式学习 $Q$-function，而是用 sampled return 作为 $Q$ 的估计；真正额外学习的是 $V$-function，用来把 raw return 转成低方差的 advantage。
+
+</div>
 
 这也是 PPO 在 LLM 里开销较大的原因之一：除了 policy model，通常还需要 value model / critic，有时还会涉及 reference model 和 reward model。
 
@@ -230,7 +259,7 @@ GRPO 可以看成是对 PPO 的一个简化：保留 policy ratio 和 PPO-style 
 PPO 中 advantage 的形式是：
 
 $$
-A_t = G_t - V(s_t)
+A_t = G_t - \textcolor{#9a5b13}{V(s_t)}
 $$
 
 其中 $V(s_t)$ 需要额外训练。
@@ -254,7 +283,7 @@ A_i
 =
 R_i
 -
-\frac{1}{G}\sum_{j=1}^G R_j
+\textcolor{#0f766e}{\frac{1}{G}\sum_{j=1}^G R_j}
 $$
 
 有时也会进一步标准化：
@@ -263,7 +292,7 @@ $$
 A_i
 =
 \frac{
-R_i-\mathrm{mean}(R_1,\dots,R_G)
+R_i-\textcolor{#0f766e}{\mathrm{mean}(R_1,\dots,R_G)}
 }{
 \mathrm{std}(R_1,\dots,R_G)
 }
@@ -271,7 +300,11 @@ $$
 
 这个 advantage 的含义是：
 
-> 对同一个 prompt 来说，这个回答比同组其他回答好多少。
+<div class="claim">
+
+对同一个 prompt 来说，这个回答比同组其他回答好多少。
+
+</div>
 
 然后 GRPO 仍然可以使用类似 PPO 的 ratio objective。对于回答 $y_i$ 中的 token $y_{i,t}$，ratio 是：
 
@@ -287,18 +320,38 @@ $$
 
 所以 GRPO 和 PPO 的主要区别在于 advantage 的估计方式：
 
-- PPO：$A_t = G_t - V(s_t)$，需要额外训练 value model。
-- GRPO：$A_i = R_i - \mathrm{mean}(R_1,\dots,R_G)$，不需要 value model。
+<div class="compare">
+<div class="is-a">
+<p class="block-label">PPO</p>
+
+$A_t = G_t - \textcolor{#9a5b13}{V(s_t)}$，需要额外训练 value model。
+
+</div>
+<div class="is-b">
+<p class="block-label">GRPO</p>
+
+$A_i = R_i - \textcolor{#0f766e}{\mathrm{mean}(R_1,\dots,R_G)}$，不需要 value model。
+
+</div>
+</div>
 
 因此，GRPO 的核心可以理解为：
 
-> 仍然用 policy ratio 做 policy improvement，但不再训练 value function，而是用同一个 prompt 下多个回答的相对好坏来估计 advantage。
+<div class="claim">
+
+仍然用 policy ratio 做 policy improvement，但不再训练 <span class="c-a">value function</span>，而是用<span class="c-b">同一个 prompt 下多个回答的相对好坏</span>来估计 advantage。
+
+</div>
 
 这也是为什么 GRPO 很适合 math/code 这类任务：这些任务通常可以对同一个 prompt 采样多个回答，并用 rule-based verifier 快速得到 outcome reward。
 
 ## 4. DPO：另一种不显式做 rollout 的 policy improvement
 
 除了 PPO/GRPO，DPO 也是 LLM post-training 里常见的 preference optimization 方法。不过它和 PPO/GRPO 的出发点不同。
+
+<div class="compare">
+<div>
+<p class="block-label">PPO / GRPO</p>
 
 PPO/GRPO 通常是：
 
@@ -307,13 +360,22 @@ PPO/GRPO 通常是：
 3. 估计 advantage；
 4. 用 policy ratio 做 policy improvement。
 
+</div>
+<div>
+<p class="block-label">DPO</p>
+
 而 DPO 直接使用 preference data：
 
 $$
 (x, y_w, y_l)
 $$
 
-其中 $y_w$ 是 preferred response，$y_l$ 是 rejected response。DPO 的目标是让模型相对 reference model 更偏向 preferred response，也就是让下面这个差值更大：
+其中 $y_w$ 是 preferred response，$y_l$ 是 rejected response。
+
+</div>
+</div>
+
+DPO 的目标是让模型相对 reference model 更偏向 preferred response，也就是让下面这个差值更大：
 
 $$
 \log \frac{\pi_\theta(y_w|x)}{\pi_{\text{ref}}(y_w|x)}
@@ -337,12 +399,18 @@ $$
 \right)
 $$
 
+<div class="claim">
+
 直觉上，DPO 也在做 policy improvement：提高 preferred response 的相对概率，降低 rejected response 的相对概率，同时用 reference model 控制 policy 不要偏离太远。
+
+</div>
 
 但和 PPO/GRPO 不同的是，DPO 不需要 rollout 后估计 advantage，也不需要显式训练 reward model。它更像是一种 offline preference optimization：直接从 preference pairs 中学习“chosen 应该比 rejected 更可能”。
 
 所以可以简单对比为：
 
-- PPO：用 policy samples + reward，需要 rollout 和 value model，核心信号是 token-level advantage。
-- GRPO：用 group samples + reward，需要 rollout，但不需要 value model，核心信号是 group-relative reward。
-- DPO：用 preference pairs，不需要 rollout，也不需要 value model，核心信号是 chosen vs. rejected preference。
+| 方法 | 数据 | rollout | value model | 核心信号 |
+| --- | --- | --- | --- | --- |
+| **PPO** | policy samples + reward | 需要 | 需要 | token-level advantage |
+| **GRPO** | group samples + reward | 需要 | 不需要 | group-relative reward |
+| **DPO** | preference pairs | 不需要 | 不需要 | chosen vs. rejected preference |
