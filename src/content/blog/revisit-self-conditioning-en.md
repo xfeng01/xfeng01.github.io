@@ -1,6 +1,6 @@
 ---
 title: "Revisiting Self-Conditioning as Computation Reuse"
-description: "What can a denoiser reuse from its previous forward pass?"
+description: "Why can a denoiser improve its prediction on the same noisy input, and does that prediction still help at the next timestep?"
 date: 2026-12-29
 lang: en
 translationKey: revisit-self-conditioning

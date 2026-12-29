@@ -1,6 +1,6 @@
 ---
 title: "Revisiting Self-Conditioning as Computation Reuse"
-description: "最近重新想了一下 self-conditioning。"
+description: "Why can a denoiser improve its prediction on the same noisy input, and does that prediction still help at the next timestep?"
 date: 2026-12-29
 lang: zh
 translationKey: revisit-self-conditioning
