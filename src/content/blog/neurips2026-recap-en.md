@@ -4,6 +4,7 @@ description: "Research trends at NeurIPS over the past three years and a closer 
 date: 2026-12-16
 lang: en
 translationKey: NeurIPS2026-Recap
+topic: Recaps
 tags:
   - NeurIPS
   - Diffusion Language Models

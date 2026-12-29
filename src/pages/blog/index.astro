@@ -2,7 +2,7 @@
 import BasicLayout from '../../layouts/BasicLayout.astro';
 import { getCollection } from 'astro:content';
 import BlogPostCard from '../../components/BlogPostCard.astro';
-import { getBlogPostLang } from '../../utils/blog';
+import { BLOG_TOPICS, getBlogPostLang } from '../../utils/blog';
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft))
   .filter((post) => getBlogPostLang(post) === 'en')
@@ -20,16 +20,34 @@ for (const post of posts) {
     years.push({ year, posts: [post] });
   }
 }
+
+// 只列出有文章的主题
+const topics = BLOG_TOPICS.filter((topic) => posts.some((post) => post.data.topic === topic));
 ---
 
 <BasicLayout title="Blog | Xinsong Feng" showProfile={false} width="max-w-4xl">
   <section>
-    <div class="pb-5">
+    <div class="pb-3">
       <h2 class="font-display !mb-2 !text-[1.75rem] leading-tight text-gray-900">Blog</h2>
       <p class="blog-intro text-base leading-7 text-gray-600">
         Exploring the principles behind learning and intelligence, and sharing what I learn along the way.
       </p>
     </div>
+
+    {
+      topics.length > 0 && (
+        <div class="topic-filter" role="group" aria-label="Filter posts by topic" data-topic-filter>
+          <button type="button" class="topic-button" data-topic-value="" aria-pressed="true">
+            All
+          </button>
+          {topics.map((topic) => (
+            <button type="button" class="topic-button" data-topic-value={topic} aria-pressed="false">
+              {topic}
+            </button>
+          ))}
+        </div>
+      )
+    }
 
     {
       posts.length === 0 ? (
@@ -39,13 +57,14 @@ for (const post of posts) {
           <section
             class="grid border-t border-gray-200 py-2.5 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-4"
             aria-labelledby={`year-${year}`}
+            data-year-group
           >
             <h3 id={`year-${year}`} class="year-label font-display text-[1.25rem] text-gray-400">
               {year}
             </h3>
             <div>
               {yearPosts.map((post) => (
-                <BlogPostCard post={post} />
+                <BlogPostCard post={post} showTopic />
               ))}
             </div>
           </section>
@@ -55,10 +74,85 @@ for (const post of posts) {
   </section>
 </BasicLayout>
 
+<script>
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-topic-value]'));
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-year-group]'));
+
+  // topic 为空字符串时显示全部；某一年一篇都不剩，就连年份一起隐藏
+  const applyTopic = (topic: string) => {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.topicValue === topic));
+    }
+    for (const group of groups) {
+      const items = Array.from(group.querySelectorAll<HTMLElement>('.post-item'));
+      for (const item of items) item.hidden = topic !== '' && item.dataset.topic !== topic;
+      group.hidden = items.every((item) => item.hidden);
+    }
+  };
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const topic = button.dataset.topicValue ?? '';
+      applyTopic(topic);
+
+      // 选中的主题写进网址：从文章退回来时还在，也可以直接把链接发给别人
+      const url = new URL(window.location.href);
+      if (topic) url.searchParams.set('topic', topic.toLowerCase());
+      else url.searchParams.delete('topic');
+      window.history.replaceState(window.history.state, '', url);
+    });
+  }
+
+  const requested = new URLSearchParams(window.location.search).get('topic')?.toLowerCase();
+  const initial = buttons.find((button) => button.dataset.topicValue?.toLowerCase() === requested);
+  if (initial) applyTopic(initial.dataset.topicValue ?? '');
+</script>
+
 <style>
   /* global.css 里的 p 规则不在 layer 里，会压过 mb-0 */
   .blog-intro {
     margin-bottom: 0;
+  }
+
+  /* 选中项的下划线正好压在下面那条年份分隔线上方；窄屏放不下时在自己的容器里横向滚动 */
+  .topic-filter {
+    display: flex;
+    gap: 1.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .topic-button {
+    flex: none;
+    border-bottom: 2px solid transparent;
+    padding: 0.5rem 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    color: #6b7280;
+    cursor: pointer;
+    transition: color 150ms ease;
+  }
+
+  .topic-button:hover {
+    color: #111827;
+  }
+
+  .topic-button[aria-pressed='true'] {
+    border-bottom-color: #111827;
+    color: #111827;
+  }
+
+  .topic-button:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: -2px;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 40rem) {
+    .topic-filter {
+      gap: 0.75rem;
+    }
   }
 
   /* 上内边距和行高跟条目（BlogPostCard 的 py-2 + 标题行高）对齐，年份才能和第一篇标题落在同一行 */

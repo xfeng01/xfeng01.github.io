@@ -4,6 +4,7 @@ description: "A note on policy improvement for LLM post-training, from policy ra
 date: 2025-12-22
 lang: en
 translationKey: policy-improvement
+topic: RL
 tags:
   - LLM
   - Policy Optimization

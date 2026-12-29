@@ -4,6 +4,7 @@ description: "A note on why continuous diffusion language models may express glo
 date: 2026-06-02
 lang: en
 translationKey: continuous-vs-discrete
+topic: Diffusion
 tags:
   - Diffusion Language Models
 ---

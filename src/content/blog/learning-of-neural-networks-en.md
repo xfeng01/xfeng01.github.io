@@ -5,6 +5,7 @@ date: 2026-11-20
 featured: true
 lang: en
 translationKey: recursive-generalization
+topic: Latents
 tags:
   - Representation Learning
   - Generative Models

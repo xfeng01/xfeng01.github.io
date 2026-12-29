@@ -2,6 +2,7 @@
 title: "Train for the Worst, Plan for the Best: What Really Matters in Masked Diffusion"
 description: "A note on why masked diffusion models pay a harder training objective in exchange for inference-time flexibility, and why token ordering matters most when the best decoding order is instance-dependent."
 date: 2026-03-27
+topic: Diffusion
 tags:
   - Diffusion Language Models
   - Inference

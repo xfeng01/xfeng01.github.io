@@ -4,6 +4,7 @@ description: "Offline RL is about reliable policy improvement under dataset supp
 date: 2025-10-03
 lang: en
 translationKey: offline-rl
+topic: RL
 tags:
   - Diffusion Models
   - Offline RL

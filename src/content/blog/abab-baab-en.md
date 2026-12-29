@@ -4,6 +4,7 @@ description: "A four-token example of how the same discrete distribution can lea
 date: 2026-12-15
 lang: en
 translationKey: abab-baab
+topic: Latents
 tags:
   - Diffusion Models
   - Language Models

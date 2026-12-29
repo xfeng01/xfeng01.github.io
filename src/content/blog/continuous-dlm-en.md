@@ -5,6 +5,7 @@ date: 2026-05-29
 featured: true
 lang: en
 translationKey: continuous-dlm
+topic: Latents
 tags:
   - Diffusion Language Models
 ---

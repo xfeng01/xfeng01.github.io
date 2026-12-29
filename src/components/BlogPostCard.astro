@@ -1,15 +1,18 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import MathText from './MathText.astro';
-import { getBlogPostHref } from '../utils/blog';
+import { TOPIC_COLORS, getBlogPostHref } from '../utils/blog';
 
 interface Props {
   post: CollectionEntry<'blog'>;
   // 博客页按年份分组，年份写在左侧标签里；不分组的地方（如首页）要带上年份
   showYear?: boolean;
+  // 在日期下方标出主题，博客页用
+  showTopic?: boolean;
 }
 
-const { post, showYear = false } = Astro.props;
+const { post, showYear = false, showTopic = false } = Astro.props;
+const topic = showTopic ? post.data.topic : undefined;
 const href = getBlogPostHref(post);
 
 const formatDay = (date: Date) =>
@@ -21,8 +24,11 @@ const formatDay = (date: Date) =>
   });
 ---
 
-{/* 每篇固定两行：标题 + 日期，下面是单行截断的摘要 */}
-<article class="post-item relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-2">
+{/* 每篇固定两行：标题 + 日期，下面是单行截断的摘要（+ 主题） */}
+<article
+  class="post-item relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-2"
+  data-topic={topic}
+>
   <h3 class="post-title text-[1.08rem] font-semibold leading-snug">
     <a href={href} class="post-link">
       <MathText text={post.data.title} />
@@ -32,9 +38,13 @@ const formatDay = (date: Date) =>
     {formatDay(post.data.date)}
   </time>
 
-  <p class="post-description col-span-2 truncate text-[0.875rem] leading-[1.375rem] text-gray-500">
-    {post.data.description}
-  </p>
+  {/* 摘要和主题单独成行，不跟标题共用列宽，否则较长的主题名会让标题提前换行 */}
+  <div class="col-span-2 flex items-baseline gap-4 leading-[1.375rem]">
+    <p class="post-description min-w-0 flex-1 truncate text-[0.875rem] text-gray-500">
+      {post.data.description}
+    </p>
+    {topic && <span class="text-[0.8125rem] font-medium" style={`color: ${TOPIC_COLORS[topic]}`}>{topic}</span>}
+  </div>
 </article>
 
 <style>

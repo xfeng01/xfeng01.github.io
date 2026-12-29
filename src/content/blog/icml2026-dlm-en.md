@@ -4,6 +4,7 @@ description: "A personal recap of ICML 2026 diffusion language model papers, wit
 date: 2026-07-23
 lang: en
 translationKey: ICML2026-Recap
+topic: Recaps
 tags:
   - DLM
 ---

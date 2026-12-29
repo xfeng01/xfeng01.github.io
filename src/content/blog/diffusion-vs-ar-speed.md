@@ -4,6 +4,7 @@ description: "A hardware-efficiency perspective on why diffusion models can some
 date: 2026-03-06
 lang: en
 translationKey: diffusion-vs-ar-speed
+topic: Efficiency
 tags:
   - Diffusion
   - LLM

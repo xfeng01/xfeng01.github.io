@@ -5,6 +5,7 @@ date: 2026-08-17
 featured: true
 lang: en
 translationKey: latent-represent
+topic: Latents
 tags:
   - Diffusion Language Models
   - Continuous Latents

@@ -4,6 +4,7 @@ description: "A comparison of latent prediction, posterior prediction, and their
 date: 2026-12-13
 lang: en
 translationKey: denoiser-parameterization
+topic: Latents
 tags:
   - Diffusion Models
   - Language Models

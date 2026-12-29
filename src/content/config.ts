@@ -1,4 +1,5 @@
 import { defineCollection, z } from 'astro:content';
+import { BLOG_TOPICS } from '../utils/blog';
 
 const aboutCollection = defineCollection({
   type: 'content',
@@ -35,6 +36,8 @@ const blogCollection = defineCollection({
     lang: z.enum(['en', 'zh']).default('en'),
     translationKey: z.string().optional(),
     tags: z.array(z.string()).optional(),
+    // 博客页的主题标签和筛选；只看英文版本
+    topic: z.enum(BLOG_TOPICS).optional(),
     // 出现在首页 Selected Writing 里；只看英文版本
     featured: z.boolean().optional(),
   }),

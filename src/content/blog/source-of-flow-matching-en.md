@@ -5,6 +5,7 @@ date: 2026-11-10
 featured: true
 lang: en
 translationKey: source-of-flow-matching
+topic: Diffusion
 tags:
   - Flow Matching
 ---
