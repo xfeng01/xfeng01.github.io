@@ -20,12 +20,12 @@ So I tried a very simple example. The vocabulary has four tokens, each sentence 
 
 ## 1 ABAB vs. BAAB
 
-Let the four tokens be $A_1,A_2,B_1,B_2$. We sample the first token uniformly from the four. The second token belongs to the same group as the first with probability $90\%$ and to the other group with probability $10\%$. Once we choose the group, we sample uniformly from its two tokens.
+Let the four tokens be $\textcolor{#9a5b13}{A_1,A_2},\textcolor{#0f766e}{B_1,B_2}$. We sample the first token uniformly from the four. The second token belongs to the same group as the first with probability $90\%$ and to the other group with probability $10\%$. Once we choose the group, we sample uniformly from its two tokens.
 
 For example, given that the first token is $A_1$, the distribution of the second token is
 
 $$
-(0.45,\ 0.45,\ 0.05,\ 0.05).
+(\textcolor{#9a5b13}{0.45,\ 0.45},\ \textcolor{#0f766e}{0.05,\ 0.05}).
 $$
 
 Choosing $A_2$ as the first token gives exactly the same distribution. For the second position, knowing that the first token belongs to group A is enough.
@@ -34,8 +34,8 @@ Now consider two ways to assign embeddings to the tokens. The table shows the un
 
 | | $-3$ | $-1$ | $1$ | $3$ |
 |---|:---:|:---:|:---:|:---:|
-| ABAB | $A_1$ | $B_1$ | $A_2$ | $B_2$ |
-| BAAB | $B_1$ | $A_1$ | $A_2$ | $B_2$ |
+| ABAB | $\textcolor{#9a5b13}{A_1}$ | $\textcolor{#0f766e}{B_1}$ | $\textcolor{#9a5b13}{A_2}$ | $\textcolor{#0f766e}{B_2}$ |
+| BAAB | $\textcolor{#0f766e}{B_1}$ | $\textcolor{#9a5b13}{A_1}$ | $\textcolor{#9a5b13}{A_2}$ | $\textcolor{#0f766e}{B_2}$ |
 
 The only change is a swap of the embeddings for $A_1$ and $B_1$.
 
@@ -72,7 +72,13 @@ I take 40 Euler steps, then decode the embeddings back to tokens by nearest neig
 | BAAB | 0.089 | **$0.137\pm0.034$** | 93.0% |
 | Data | 0 | 0 | 90.0% |
 
-Marginal TV here only measures the first position, where ABAB actually does a little better. Looking at the two positions jointly, BAAB has lower TV for all five seeds.
+Marginal TV here only measures the first position, where ABAB actually does a little better.
+
+<div class="claim">
+
+Looking at the two positions jointly, BAAB has lower TV for all five seeds.
+
+</div>
 
 We can also write TV distance as $\sup_{\mathcal A}|P(\mathcal A)-Q(\mathcal A)|$. For ABAB, the event that both tokens belong to the same group alone gives a lower bound of $0.9-0.764=0.136$ on the mean joint TV.
 
@@ -82,11 +88,19 @@ Why does swapping two embeddings make such a difference?
 
 Set the noise aside for a moment. Let $g(u)$ be the group label at coordinate $u$, with $-1$ for A and $+1$ for B.
 
+<div class="compare">
+<div>
+<p class="block-label">BAAB</p>
+
 For BAAB, the group is easy to read off from the token's distance to the origin. On these four points, we have
 
 $$
 g_{\mathrm{BAAB}}(u)=\frac{u^2-5}{4}.
 $$
+
+</div>
+<div>
+<p class="block-label">ABAB</p>
 
 For ABAB, polynomial interpolation gives
 
@@ -94,13 +108,20 @@ $$
 g_{\mathrm{ABAB}}(u)=\frac{u^3-7u}{6}.
 $$
 
+</div>
+</div>
+
 BAAB is quadratic and ABAB is cubic. At first, that seems like enough to explain why BAAB might be easier to learn.
 
 What if the model can only use a linear function?
 
 In BAAB, group A contains $-1,1$ and group B contains $-3,3$, so both groups have mean 0. In ABAB, group A has mean $-1$ and group B has mean $1$.
 
-**The first moment carries group information in ABAB. In BAAB, it vanishes for both groups.**
+<div class="claim">
+
+The first moment carries group information in ABAB. In BAAB, it vanishes for both groups.
+
+</div>
 
 This difference survives the addition of noise. Writing $G=g(U)$ gives
 
@@ -118,7 +139,9 @@ $$
 =(1-t)^2+t^2\left(1+\frac45G\right).
 $$
 
-So asking which representation is easier to learn seems to leave something unspecified. **How can the model use information from the other position?**
+So asking which representation is easier to learn seems to leave something unspecified.
+
+> How can the model use information from the other position?
 
 ## 3 What Does One Position Need to Know About the Other?
 
@@ -163,7 +186,13 @@ $$
 
 where $c(z)=\operatorname{Cov}(X,G\mid Z=z)$.
 
-The second input $z_2$ affects the first position's prediction only through $h(z_2)$. Even if the second position can predict its own clean embedding very accurately, the first position still has to extract the relevant group information from the second position's noisy input.
+<div class="claim">
+
+The second input $z_2$ affects the first position's prediction only through $h(z_2)$.
+
+</div>
+
+Even if the second position can predict its own clean embedding very accurately, the first position still has to extract the relevant group information from the second position's noisy input.
 
 So what does $h$ look like?
 
@@ -185,22 +214,50 @@ My first guess would be A. And $A_2$ is indeed the most probable individual toke
 Let $q=\exp(-2\gamma/5)$. In order of increasing coordinate, the four token posterior probabilities are proportional to
 
 $$
-(q^4,\ q,\ 1,\ q).
+(\textcolor{#9a5b13}{q^4},\ \textcolor{#0f766e}{q},\ \textcolor{#9a5b13}{1},\ \textcolor{#0f766e}{q}).
 $$
 
 This gives
 
 $$
-P(G=+1\mid r=1)=\frac{2q}{q^4+2q+1}.
+P(G=+1\mid r=1)=\frac{\textcolor{#0f766e}{2q}}{\textcolor{#9a5b13}{q^4}+\textcolor{#0f766e}{2q}+\textcolor{#9a5b13}{1}}.
 $$
 
-At $\mathrm{SNR}=1$, this probability is about $52.7\%$. **The most likely token is $A_2$. The most likely group is B.** At $\mathrm{SNR}=5$, the probability of B drops to $21.3\%$.
+At $\mathrm{SNR}=1$, this probability is about $52.7\%$.
 
-![Posterior probability of group B for BAAB and ABAB at two SNR levels](/blog-data/abab-baab/abab-baab.png)
+<div class="claim">
 
-*The vertical axis shows the probability of group B given the noisy coordinate $r$, or $(1+h(z_t))/2$. The right panel marks the two values at $r=1$.*
+The most likely token is $\textcolor{#9a5b13}{A_2}$. The most likely group is <span class="c-b">B</span>.
 
-Suppose we pass only the second position's top prediction $A_2$ to the first position and treat it as the true token. Before seeing the first position's own input, we would assign it a $90\%$ probability of belonging to group A. If we keep the full posterior at the second position, then at $\mathrm{SNR}=1$ the first position belongs to group B with probability $0.1+0.8\times 0.527\approx52.2\%$. Even the favored group flips.
+</div>
+
+At $\mathrm{SNR}=5$, the probability of B drops to $21.3\%$.
+
+<figure>
+<div style="overflow-x:auto"><img src="/blog-data/abab-baab/abab-baab.png" alt="Posterior probability of group B for BAAB and ABAB at two SNR levels" style="max-width:none;min-width:600px"></div>
+<figcaption>
+
+The vertical axis shows the probability of group B given the noisy coordinate $r$, or $(1+h(z_t))/2$. The right panel marks the two values at $r=1$.
+
+</figcaption>
+</figure>
+
+<div class="compare">
+<div class="is-a">
+<p class="block-label">Top prediction only</p>
+
+Suppose we pass only the second position's top prediction $A_2$ to the first position and treat it as the true token. Before seeing the first position's own input, we would assign it a $90\%$ probability of belonging to group <span class="c-a">A</span>.
+
+</div>
+<div class="is-b">
+<p class="block-label">Full posterior</p>
+
+If we keep the full posterior at the second position, then at $\mathrm{SNR}=1$ the first position belongs to group <span class="c-b">B</span> with probability $0.1+0.8\times 0.527\approx52.2\%$.
+
+</div>
+</div>
+
+Even the favored group flips.
 
 For BAAB, the probability of group B always increases with $|r|$. The ABAB case is a little more complicated. Let $a=\gamma r/5$ and $b=\exp(-4\gamma/5)$. Summing the Gaussian likelihoods gives
 
@@ -253,7 +310,11 @@ a_1^*(z_1,t)=
 {\operatorname{Var}(Z_2\mid z_1,t)}=0.
 $$
 
-So **for BAAB, $d=1$ and $d=0$ give exactly the same optimal denoiser**, however flexible $a_0$ and $a_1$ are.
+<div class="claim">
+
+So for BAAB, $d=1$ and $d=0$ give exactly the same optimal denoiser, however flexible $a_0$ and $a_1$ are.
+
+</div>
 
 For higher degrees, we can likewise fix $z_1,t$ and solve for the optimal coefficients by least squares. I used numerical integration to compute the conditional moments, then ran the resulting denoisers through the same sampler as before to see how well they recovered the joint distribution.
 
@@ -269,7 +330,13 @@ For higher degrees, we can likewise fix $z_1,t$ and solve for the optimal coeffi
 
 For both this experiment and the MLP experiment above, I estimate TV using the same set of 16,384 initial noise samples, obtained by applying the inverse standard normal CDF to scrambled Sobol points. The last row uses the exact $f^*$ derived above. It still includes discretization error from 40 Euler steps and finite-sample error.
 
-The change from $d=1$ to $d=2$ is what I find most interesting. If the model can only use the other position's input linearly, I'd choose ABAB. As soon as the model can also use $z_2^2$, I'd choose BAAB.
+The change from $d=1$ to $d=2$ is what I find most interesting.
+
+<div class="claim">
+
+If the model can only use the other position's input linearly, I'd choose ABAB. As soon as the model can also use $z_2^2$, I'd choose BAAB.
+
+</div>
 
 We saw earlier that a cubic polynomial can represent the ABAB group labels exactly at the four embedding coordinates. Why is joint TV still 0.216 at $d=3$? Once we add noise, the model has to handle inputs across the entire real line. The function $h(z_2)$ we derived above is already more complicated than a cubic, as is the posterior mean that uses it.
 
@@ -332,9 +399,13 @@ $$
 
 Since the two tokens belong to the same group with probability 0.9 for every possible first token, $S_1\oplus S_2$ is independent of the first token. The within-group indices are also sampled independently. Thus
 
+<div class="claim claim-lead">
+
 $$
 p(Z_1,Z_2)=p(Z_1)p(Z_2).
 $$
+
+</div>
 
 We now only need to learn two separate distributions,
 
@@ -370,15 +441,29 @@ I compute mutual information under the true distribution and joint TV after 40 s
 
 I started with the question of which representation is better, ABAB or BAAB.
 
-Even with four tokens, there are several answers. ABAB does better when the denoiser can only use context linearly. BAAB does better once we allow quadratic terms. With the exact denoiser, the two are almost indistinguishable under the sampling setup I used here.
+Even with four tokens, there are several answers.
 
-I think the XOR example may be more interesting. Sampling the two original tokens independently gives the wrong distribution. After the change of representation, independently sampling the two latents gives exactly the right distribution after decoding. Each token pair still takes four bits, and decoding recovers both tokens deterministically. We have turned part of the question “What is the second token?” into “How does the second token relate to the first?”
+- ABAB does better when the denoiser can only use context linearly.
+- BAAB does better once we allow quadratic terms.
+- With the exact denoiser, the two are almost indistinguishable under the sampling setup I used here.
+
+I think the XOR example may be more interesting. Sampling the two original tokens independently gives the wrong distribution. After the change of representation, independently sampling the two latents gives exactly the right distribution after decoding. Each token pair still takes four bits, and decoding recovers both tokens deterministically.
+
+<div class="claim">
+
+We have turned part of the question “What is the second token?” into “How does the second token relate to the first?”
+
+</div>
 
 If we let the encoder and decoder do arbitrarily complicated computations, we could easily hand off everything we originally wanted diffusion to learn to the autoencoder. I'm not sure how much that would buy us. What draws me to this example is that the whole transformation takes a single XOR.
 
 The question I'm most interested in now is this.
 
-> If we limit the computation available to the encoder and decoder while asking them to reconstruct the original data as accurately as possible, can we find a simple transformation that makes difficult dependencies easier for diffusion to learn?
+<div class="claim claim-lead">
+
+If we limit the computation available to the encoder and decoder while asking them to reconstruct the original data as accurately as possible, can we find a simple transformation that makes difficult dependencies easier for diffusion to learn?
+
+</div>
 
 In real language modeling, it seems unlikely that a simple transformation could make different positions fully independent. It would already be enough for the remaining dependencies to be ones our denoiser can learn well.
 

@@ -97,6 +97,8 @@ blockquote p:last-child {
   @apply my-6 w-full border-collapse text-left text-[0.9rem];
   display: block;
   overflow-x: auto;
+  /* KaTeX 的隐藏文本是绝对定位，不设这个就裁不掉，手机上会把整页撑宽 */
+  position: relative;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
@@ -131,4 +133,12 @@ blockquote p:last-child {
 .blog-content figcaption {
   @apply mx-auto mt-3 text-[0.86rem] leading-6 text-gray-500;
   max-width: 680px;
+}
+
+/* 图注里要写公式时，Markdown 会把它包成 <p>，这里让它沿用图注的样式 */
+.blog-content figcaption p {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  margin: 0;
 }

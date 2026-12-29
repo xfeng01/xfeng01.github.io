@@ -20,12 +20,12 @@ tags:
 
 ## 1 ABAB vs. BAAB
 
-假设四个 tokens 分别为 $A_1,A_2,B_1,B_2$。生成第一个 token 的时候，从四个 tokens 中均匀采样。生成第二个 token 的时候，有 $90\%$ 的概率和第一个 token 属于同一组，剩下 $10\%$ 的概率属于另一组。确定组别之后，再从组内的两个 tokens 中均匀采样。
+假设四个 tokens 分别为 $\textcolor{#9a5b13}{A_1,A_2},\textcolor{#0f766e}{B_1,B_2}$。生成第一个 token 的时候，从四个 tokens 中均匀采样。生成第二个 token 的时候，有 $90\%$ 的概率和第一个 token 属于同一组，剩下 $10\%$ 的概率属于另一组。确定组别之后，再从组内的两个 tokens 中均匀采样。
 
 比如，给定第一个 token 是 $A_1$，第二个 token 的分布为
 
 $$
-(0.45,\ 0.45,\ 0.05,\ 0.05).
+(\textcolor{#9a5b13}{0.45,\ 0.45},\ \textcolor{#0f766e}{0.05,\ 0.05}).
 $$
 
 如果把第一个 token 换成 $A_2$，这个分布完全不变。所以对于第二个位置来讲，第一个位置究竟是 $A_1$ 还是 $A_2$，其实并不重要。知道它是 A 就够了。
@@ -34,8 +34,8 @@ $$
 
 | | $-3$ | $-1$ | $1$ | $3$ |
 |---|:---:|:---:|:---:|:---:|
-| ABAB | $A_1$ | $B_1$ | $A_2$ | $B_2$ |
-| BAAB | $B_1$ | $A_1$ | $A_2$ | $B_2$ |
+| ABAB | $\textcolor{#9a5b13}{A_1}$ | $\textcolor{#0f766e}{B_1}$ | $\textcolor{#9a5b13}{A_2}$ | $\textcolor{#0f766e}{B_2}$ |
+| BAAB | $\textcolor{#0f766e}{B_1}$ | $\textcolor{#9a5b13}{A_1}$ | $\textcolor{#9a5b13}{A_2}$ | $\textcolor{#0f766e}{B_2}$ |
 
 两者只交换了 $A_1$ 和 $B_1$ 的 embedding。
 
@@ -72,7 +72,13 @@ $$
 | BAAB | 0.089 | **$0.137\pm0.034$** | 93.0% |
 | Data | 0 | 0 | 90.0% |
 
-这里的 Marginal TV 只看第一个位置。ABAB 在这个指标上甚至还要好一些。但如果把两个位置放在一起看，五个 seeds 下 BAAB 的 Joint TV 都更低。
+这里的 Marginal TV 只看第一个位置。ABAB 在这个指标上甚至还要好一些。
+
+<div class="claim">
+
+但如果把两个位置放在一起看，五个 seeds 下 BAAB 的 Joint TV 都更低。
+
+</div>
 
 实际上，TV distance 也可以写成 $\sup_{\mathcal A}|P(\mathcal A)-Q(\mathcal A)|$。对于 ABAB，单独取“两个 tokens 属于同一组”这个事件，就能给平均 Joint TV 一个 $0.9-0.764=0.136$ 的 lower bound。
 
@@ -82,11 +88,19 @@ $$
 
 先暂时不考虑 noise。假设 A 对应 $-1$，B 对应 $+1$，用 $g(u)$ 表示每个坐标所对应的组别。
 
+<div class="compare">
+<div>
+<p class="block-label">BAAB</p>
+
 对于 BAAB，很容易判断一个 token 属于哪一组。只需要看这个点离原点有多远。具体来讲，在这四个点上，
 
 $$
 g_{\mathrm{BAAB}}(u)=\frac{u^2-5}{4}.
 $$
+
+</div>
+<div>
+<p class="block-label">ABAB</p>
 
 对于 ABAB，同样可以通过多项式插值得到
 
@@ -94,13 +108,20 @@ $$
 g_{\mathrm{ABAB}}(u)=\frac{u^3-7u}{6}.
 $$
 
+</div>
+</div>
+
 一个是二次函数，一个是三次函数。看到这里，似乎已经可以解释为什么 BAAB 更容易学习了。
 
 但仔细想一下，如果我们只允许模型使用 linear function 呢？
 
 对于 BAAB，A 组的两个点是 $-1,1$，B 组的两个点是 $-3,3$。两组的均值都是 0。而对于 ABAB，A 组的均值是 $-1$，B 组的均值是 $1$。
 
-也就是说，**如果只看一阶矩，ABAB 反而是有用的，BAAB 完全没有用。**
+<div class="claim">
+
+也就是说，如果只看一阶矩，ABAB 反而是有用的，BAAB 完全没有用。
+
+</div>
 
 这个区别在加噪之后仍然存在。令 $G=g(U)$，则
 
@@ -118,7 +139,9 @@ $$
 =(1-t)^2+t^2\left(1+\frac45G\right).
 $$
 
-所以，仅仅讨论哪个 representation 更容易学习，好像还缺少一个条件。**我们允许模型以什么样的方式使用另外一个位置的信息？**
+所以，仅仅讨论哪个 representation 更容易学习，好像还缺少一个条件。
+
+> 我们允许模型以什么样的方式使用另外一个位置的信息？
 
 ## 3 一个位置究竟需要从另一个位置读到什么？
 
@@ -163,7 +186,13 @@ $$
 
 其中 $c(z)=\operatorname{Cov}(X,G\mid Z=z)$。
 
-整个表达式中，$z_2$ 只通过 $h(z_2)$ 影响第一个位置的 prediction。换句话说，假设第二个位置已经能够非常准确地预测自己的 clean embedding，但第一个位置仍然需要知道，如何从第二个位置的 noisy input 中提取出与自己有关的那部分信息。
+<div class="claim">
+
+整个表达式中，$z_2$ 只通过 $h(z_2)$ 影响第一个位置的 prediction。
+
+</div>
+
+换句话说，假设第二个位置已经能够非常准确地预测自己的 clean embedding，但第一个位置仍然需要知道，如何从第二个位置的 noisy input 中提取出与自己有关的那部分信息。
 
 那么，这个 $h$ 究竟长什么样子？
 
@@ -185,22 +214,50 @@ $$
 令 $q=\exp(-2\gamma/5)$，按照坐标从小到大的顺序，四个 tokens 的 posterior probability 正比于
 
 $$
-(q^4,\ q,\ 1,\ q).
+(\textcolor{#9a5b13}{q^4},\ \textcolor{#0f766e}{q},\ \textcolor{#9a5b13}{1},\ \textcolor{#0f766e}{q}).
 $$
 
 因此，
 
 $$
-P(G=+1\mid r=1)=\frac{2q}{q^4+2q+1}.
+P(G=+1\mid r=1)=\frac{\textcolor{#0f766e}{2q}}{\textcolor{#9a5b13}{q^4}+\textcolor{#0f766e}{2q}+\textcolor{#9a5b13}{1}}.
 $$
 
-当 $\mathrm{SNR}=1$ 时，这个概率约为 $52.7\%$。也就是说，**最有可能的 token 是 $A_2$，但最有可能的组别却是 B。** 当 $\mathrm{SNR}=5$ 时，这个概率又降低到了 $21.3\%$。
+当 $\mathrm{SNR}=1$ 时，这个概率约为 $52.7\%$。
 
-![BAAB 和 ABAB 在两种 SNR 下的组别后验概率](/blog-data/abab-baab/abab-baab.png)
+<div class="claim">
 
-*图中纵轴为给定带噪坐标 $r$ 后属于 B 组的概率，即 $(1+h(z_t))/2$。右图标出了 $r=1$ 时的两个值。*
+也就是说，最有可能的 token 是 $\textcolor{#9a5b13}{A_2}$，但最有可能的组别却是 <span class="c-b">B</span>。
 
-假设现在只把第二个位置的 top-1 prediction $A_2$ 告诉第一个位置，并把 $A_2$ 当成真实 token 使用，在还没有观察第一个位置自己的输入时，我们会认为它有 $90\%$ 的概率属于 A。但如果保留第二个位置的整个 posterior，在 $\mathrm{SNR}=1$ 时，第一个位置属于 B 的概率其实是 $0.1+0.8\times 0.527\approx52.2\%$。连倾向的方向都反过来了。
+</div>
+
+当 $\mathrm{SNR}=5$ 时，这个概率又降低到了 $21.3\%$。
+
+<figure>
+<div style="overflow-x:auto"><img src="/blog-data/abab-baab/abab-baab.png" alt="BAAB 和 ABAB 在两种 SNR 下的组别后验概率" style="max-width:none;min-width:600px"></div>
+<figcaption>
+
+图中纵轴为给定带噪坐标 $r$ 后属于 B 组的概率，即 $(1+h(z_t))/2$。右图标出了 $r=1$ 时的两个值。
+
+</figcaption>
+</figure>
+
+<div class="compare">
+<div class="is-a">
+<p class="block-label">只传 top-1 prediction</p>
+
+假设现在只把第二个位置的 top-1 prediction $A_2$ 告诉第一个位置，并把 $A_2$ 当成真实 token 使用，在还没有观察第一个位置自己的输入时，我们会认为它有 $90\%$ 的概率属于 <span class="c-a">A</span>。
+
+</div>
+<div class="is-b">
+<p class="block-label">保留整个 posterior</p>
+
+但如果保留第二个位置的整个 posterior，在 $\mathrm{SNR}=1$ 时，第一个位置属于 <span class="c-b">B</span> 的概率其实是 $0.1+0.8\times 0.527\approx52.2\%$。
+
+</div>
+</div>
+
+连倾向的方向都反过来了。
 
 事实上，对于 BAAB，判断属于 B 的概率始终随着 $|r|$ 增大而增大。对于 ABAB，情况就稍微复杂一些。令 $a=\gamma r/5$，$b=\exp(-4\gamma/5)$，将四个 Gaussian likelihood 分别相加，可以得到
 
@@ -253,7 +310,11 @@ a_1^*(z_1,t)=
 {\operatorname{Var}(Z_2\mid z_1,t)}=0.
 $$
 
-这意味着，无论 $a_0$ 和 $a_1$ 本身可以多么复杂，**对于 BAAB，$d=1$ 和 $d=0$ 得到的最优解完全一样。**
+<div class="claim">
+
+这意味着，无论 $a_0$ 和 $a_1$ 本身可以多么复杂，对于 BAAB，$d=1$ 和 $d=0$ 得到的最优解完全一样。
+
+</div>
 
 对于更高次的多项式，同样可以固定 $z_1,t$，通过 least squares 求出最优的系数。这里我直接用数值积分计算需要的 conditional moments，然后把求出来的 denoiser 放到和之前相同的 sampler 里，看最终生成的分布怎么样。
 
@@ -269,7 +330,13 @@ $$
 
 这里和最开始的 MLP 实验都使用同一组 16,384 个初始噪声样本（由 scrambled Sobol points 通过标准正态分布的逆 CDF 得到）来估计 TV。最后一行直接使用前面推导出的 $f^*$，仍然保留 40 步 Euler 的离散化误差和有限样本误差。
 
-我觉得最有意思的是从 $d=1$ 到 $d=2$ 的变化。如果模型只能线性地使用另外一个位置的信息，我会选择 ABAB。但只要允许模型多使用一个 $z_2^2$，我就会选择 BAAB。
+我觉得最有意思的是从 $d=1$ 到 $d=2$ 的变化。
+
+<div class="claim">
+
+如果模型只能线性地使用另外一个位置的信息，我会选择 ABAB。但只要允许模型多使用一个 $z_2^2$，我就会选择 BAAB。
+
+</div>
 
 另外，前面已经说过，ABAB 在四个点上的组别可以用三次多项式精确表示。那为什么到了 $d=3$，Joint TV 仍然有 0.216？因为加噪之后，模型需要处理整个实数轴上的 noisy inputs。我们刚才写出来的 $h(z_2)$，以及将它代入 posterior mean 后得到的函数，都已经不是三次多项式了。
 
@@ -332,9 +399,13 @@ $$
 
 由于无论第一个 token 是什么，两个 tokens 属于同一组的概率都是 0.9，所以 $S_1\oplus S_2$ 和第一个 token 相互独立。组内编号本身也是独立采样的。因此，
 
+<div class="claim claim-lead">
+
 $$
 p(Z_1,Z_2)=p(Z_1)p(Z_2).
 $$
+
+</div>
 
 现在只需要分别学习两个分布：
 
@@ -370,15 +441,29 @@ $$
 
 最开始我想问的是，ABAB 和 BAAB，哪个 representation 更好？
 
-现在看来，即使只考虑四个 tokens，这个问题也可以有几个不同的答案。只允许线性地读取 context 时，ABAB 更好。允许二次项之后，BAAB 更好。如果使用精确的 denoiser，在这里的采样设置下，两者又几乎没有区别。
+现在看来，即使只考虑四个 tokens，这个问题也可以有几个不同的答案。
 
-但我觉得最后那个 XOR 的例子可能更有意思。从原始数据的角度看，生成两个相互独立的 tokens 显然是错的。换了一种编码之后，独立生成恰好又是正确的。每对 tokens 仍然用四个 bits 存储，decoder 也没有猜测任何一个 token。只是把“第二个词是什么”这个问题的一部分，换成了“第二个词和第一个词有什么关系”。
+- 只允许线性地读取 context 时，ABAB 更好。
+- 允许二次项之后，BAAB 更好。
+- 如果使用精确的 denoiser，在这里的采样设置下，两者又几乎没有区别。
+
+但我觉得最后那个 XOR 的例子可能更有意思。从原始数据的角度看，生成两个相互独立的 tokens 显然是错的。换了一种编码之后，独立生成恰好又是正确的。每对 tokens 仍然用四个 bits 存储，decoder 也没有猜测任何一个 token。
+
+<div class="claim">
+
+只是把“第二个词是什么”这个问题的一部分，换成了“第二个词和第一个词有什么关系”。
+
+</div>
 
 当然，如果允许 encoder 和 decoder 做任意复杂的计算，我们很容易把原来希望 diffusion 学习的东西全部交给 autoencoder。这么做还有多大意义，我觉得是值得怀疑的。这个例子吸引我的地方在于，整个变换只需要一次 XOR。
 
 所以我现在比较感兴趣的一个问题是：
 
-> 如果限制 encoder 和 decoder 的计算量，同时要求它们尽可能准确地重构原始数据，我们能否找到一个简单的变换，使得数据中原本很难被 diffusion 学习的依赖，变得容易学习？
+<div class="claim claim-lead">
+
+如果限制 encoder 和 decoder 的计算量，同时要求它们尽可能准确地重构原始数据，我们能否找到一个简单的变换，使得数据中原本很难被 diffusion 学习的依赖，变得容易学习？
+
+</div>
 
 对于真实的 language modeling，可能很难指望通过一个简单的变换就让不同位置完全独立。其实也没有必要。只要剩下的那些依赖，恰好是我们所使用的 denoiser 比较擅长学习的，就已经很好了。
 
