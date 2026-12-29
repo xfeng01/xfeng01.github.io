@@ -1,5 +1,5 @@
 ---
-title: "Revisiting Self-Conditioning: 直接复用网络先前的计算结果"
+title: "Revisiting Self-Conditioning as Computation Reuse"
 description: "最近重新想了一下 self-conditioning。"
 date: 2026-12-29
 lang: zh
