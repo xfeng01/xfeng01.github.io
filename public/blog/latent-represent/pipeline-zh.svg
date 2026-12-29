@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256" role="img" aria-labelledby="title desc" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif">
+  <title id="title">重建和生成共用同一个 decoder</title>
+  <desc id="desc">上：1024 个 tokens 经 encoder 压缩成 64 个 latents，再由 decoder 还原成文本。下：diffusion 从噪声得到 64 个 latents，再由同一个 decoder 展开成新文本。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#374151"/>
+    </marker>
+  </defs>
+  <rect x="8" y="13" width="4" height="14" rx="1" fill="#9a5b13"/>
+  <text x="19" y="24" text-anchor="start" font-size="15" font-weight="600" fill="#111827">重建</text>
+  <rect x="8" y="145" width="4" height="14" rx="1" fill="#0f766e"/>
+  <text x="19" y="156" text-anchor="start" font-size="15" font-weight="600" fill="#111827">生成</text>
+  <path d="M9 66.5h4v4h-4zM14 66.5h4v4h-4zM19 66.5h4v4h-4zM24 66.5h4v4h-4zM9 71.5h4v4h-4zM14 71.5h4v4h-4zM19 71.5h4v4h-4zM24 71.5h4v4h-4zM9 76.5h4v4h-4zM14 76.5h4v4h-4zM19 76.5h4v4h-4zM24 76.5h4v4h-4zM9 81.5h4v4h-4zM14 81.5h4v4h-4zM19 81.5h4v4h-4zM24 81.5h4v4h-4z" fill="#4b5563"/>
+  <path d="M32 66.5h4v4h-4zM37 66.5h4v4h-4zM42 66.5h4v4h-4zM47 66.5h4v4h-4zM32 71.5h4v4h-4zM37 71.5h4v4h-4zM42 71.5h4v4h-4zM47 71.5h4v4h-4zM32 76.5h4v4h-4zM37 76.5h4v4h-4zM42 76.5h4v4h-4zM47 76.5h4v4h-4zM32 81.5h4v4h-4zM37 81.5h4v4h-4zM42 81.5h4v4h-4zM47 81.5h4v4h-4z" fill="#4b5563"/>
+  <path d="M68 66.5h4v4h-4zM73 66.5h4v4h-4zM78 66.5h4v4h-4zM83 66.5h4v4h-4zM68 71.5h4v4h-4zM73 71.5h4v4h-4zM78 71.5h4v4h-4zM83 71.5h4v4h-4zM68 76.5h4v4h-4zM73 76.5h4v4h-4zM78 76.5h4v4h-4zM83 76.5h4v4h-4zM68 81.5h4v4h-4zM73 81.5h4v4h-4zM78 81.5h4v4h-4zM83 81.5h4v4h-4z" fill="#4b5563"/>
+  <circle cx="55.5" cy="76" r="1.1" fill="#6b7280"/>
+  <circle cx="59.5" cy="76" r="1.1" fill="#6b7280"/>
+  <circle cx="63.5" cy="76" r="1.1" fill="#6b7280"/>
+  <line x1="92" y1="76" x2="107" y2="76" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="109" y="57" width="80" height="38" rx="6" fill="#fbf6ee" stroke="#9a5b13" stroke-width="1.5"/>
+  <text x="149" y="81" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Encoder</text>
+  <line x1="191" y1="76" x2="206" y2="76" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="213" y="59" width="10" height="34" rx="3" fill="#9a5b13"/>
+  <rect x="229" y="59" width="10" height="34" rx="3" fill="#9a5b13"/>
+  <rect x="257" y="59" width="10" height="34" rx="3" fill="#9a5b13"/>
+  <circle cx="244" cy="76" r="1.1" fill="#6b7280"/>
+  <circle cx="248" cy="76" r="1.1" fill="#6b7280"/>
+  <circle cx="252" cy="76" r="1.1" fill="#6b7280"/>
+  <line x1="274" y1="76" x2="289" y2="76" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="373" y1="76" x2="388" y2="76" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M393 66.5h4v4h-4zM398 66.5h4v4h-4zM403 66.5h4v4h-4zM408 66.5h4v4h-4zM393 71.5h4v4h-4zM398 71.5h4v4h-4zM403 71.5h4v4h-4zM408 71.5h4v4h-4zM393 76.5h4v4h-4zM398 76.5h4v4h-4zM403 76.5h4v4h-4zM408 76.5h4v4h-4zM393 81.5h4v4h-4zM398 81.5h4v4h-4zM403 81.5h4v4h-4zM408 81.5h4v4h-4z" fill="#9a5b13"/>
+  <path d="M416 66.5h4v4h-4zM421 66.5h4v4h-4zM426 66.5h4v4h-4zM431 66.5h4v4h-4zM416 71.5h4v4h-4zM421 71.5h4v4h-4zM426 71.5h4v4h-4zM431 71.5h4v4h-4zM416 76.5h4v4h-4zM421 76.5h4v4h-4zM426 76.5h4v4h-4zM431 76.5h4v4h-4zM416 81.5h4v4h-4zM421 81.5h4v4h-4zM426 81.5h4v4h-4zM431 81.5h4v4h-4z" fill="#9a5b13"/>
+  <path d="M452 66.5h4v4h-4zM457 66.5h4v4h-4zM462 66.5h4v4h-4zM467 66.5h4v4h-4zM452 71.5h4v4h-4zM457 71.5h4v4h-4zM462 71.5h4v4h-4zM467 71.5h4v4h-4zM452 76.5h4v4h-4zM457 76.5h4v4h-4zM462 76.5h4v4h-4zM467 76.5h4v4h-4zM452 81.5h4v4h-4zM457 81.5h4v4h-4zM462 81.5h4v4h-4zM467 81.5h4v4h-4z" fill="#9a5b13"/>
+  <circle cx="439.5" cy="76" r="1.1" fill="#6b7280"/>
+  <circle cx="443.5" cy="76" r="1.1" fill="#6b7280"/>
+  <circle cx="447.5" cy="76" r="1.1" fill="#6b7280"/>
+  <text x="48" y="113" text-anchor="middle" font-size="13.5" fill="#6b7280">1024 tokens</text>
+  <text x="240" y="113" text-anchor="middle" font-size="13.5" fill="#6b7280">64 latents</text>
+  <text x="432" y="113" text-anchor="middle" font-size="13.5" fill="#6b7280">还原的文本</text>
+  <rect x="21" y="191" width="10" height="6" rx="1" fill="#d1d5db"/>
+  <rect x="21" y="198" width="10" height="6" rx="1" fill="#6b7280"/>
+  <rect x="21" y="205" width="10" height="6" rx="1" fill="#e5e7eb"/>
+  <rect x="21" y="212" width="10" height="6" rx="1" fill="#9ca3af"/>
+  <rect x="21" y="219" width="10" height="6" rx="1" fill="#4b5563"/>
+  <rect x="37" y="191" width="10" height="6" rx="1" fill="#9ca3af"/>
+  <rect x="37" y="198" width="10" height="6" rx="1" fill="#e5e7eb"/>
+  <rect x="37" y="205" width="10" height="6" rx="1" fill="#4b5563"/>
+  <rect x="37" y="212" width="10" height="6" rx="1" fill="#d1d5db"/>
+  <rect x="37" y="219" width="10" height="6" rx="1" fill="#6b7280"/>
+  <rect x="65" y="191" width="10" height="6" rx="1" fill="#6b7280"/>
+  <rect x="65" y="198" width="10" height="6" rx="1" fill="#d1d5db"/>
+  <rect x="65" y="205" width="10" height="6" rx="1" fill="#9ca3af"/>
+  <rect x="65" y="212" width="10" height="6" rx="1" fill="#4b5563"/>
+  <rect x="65" y="219" width="10" height="6" rx="1" fill="#e5e7eb"/>
+  <circle cx="52" cy="208" r="1.1" fill="#6b7280"/>
+  <circle cx="56" cy="208" r="1.1" fill="#6b7280"/>
+  <circle cx="60" cy="208" r="1.1" fill="#6b7280"/>
+  <line x1="92" y1="208" x2="107" y2="208" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="109" y="189" width="80" height="38" rx="6" fill="#eff7f5" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="149" y="213" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Diffusion</text>
+  <line x1="191" y1="208" x2="206" y2="208" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="213" y="191" width="10" height="34" rx="3" fill="#0f766e"/>
+  <rect x="229" y="191" width="10" height="34" rx="3" fill="#0f766e"/>
+  <rect x="257" y="191" width="10" height="34" rx="3" fill="#0f766e"/>
+  <circle cx="244" cy="208" r="1.1" fill="#6b7280"/>
+  <circle cx="248" cy="208" r="1.1" fill="#6b7280"/>
+  <circle cx="252" cy="208" r="1.1" fill="#6b7280"/>
+  <line x1="274" y1="208" x2="289" y2="208" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="373" y1="208" x2="388" y2="208" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M393 198.5h4v4h-4zM398 198.5h4v4h-4zM403 198.5h4v4h-4zM408 198.5h4v4h-4zM393 203.5h4v4h-4zM398 203.5h4v4h-4zM403 203.5h4v4h-4zM408 203.5h4v4h-4zM393 208.5h4v4h-4zM398 208.5h4v4h-4zM403 208.5h4v4h-4zM408 208.5h4v4h-4zM393 213.5h4v4h-4zM398 213.5h4v4h-4zM403 213.5h4v4h-4zM408 213.5h4v4h-4z" fill="#0f766e"/>
+  <path d="M416 198.5h4v4h-4zM421 198.5h4v4h-4zM426 198.5h4v4h-4zM431 198.5h4v4h-4zM416 203.5h4v4h-4zM421 203.5h4v4h-4zM426 203.5h4v4h-4zM431 203.5h4v4h-4zM416 208.5h4v4h-4zM421 208.5h4v4h-4zM426 208.5h4v4h-4zM431 208.5h4v4h-4zM416 213.5h4v4h-4zM421 213.5h4v4h-4zM426 213.5h4v4h-4zM431 213.5h4v4h-4z" fill="#0f766e"/>
+  <path d="M452 198.5h4v4h-4zM457 198.5h4v4h-4zM462 198.5h4v4h-4zM467 198.5h4v4h-4zM452 203.5h4v4h-4zM457 203.5h4v4h-4zM462 203.5h4v4h-4zM467 203.5h4v4h-4zM452 208.5h4v4h-4zM457 208.5h4v4h-4zM462 208.5h4v4h-4zM467 208.5h4v4h-4zM452 213.5h4v4h-4zM457 213.5h4v4h-4zM462 213.5h4v4h-4zM467 213.5h4v4h-4z" fill="#0f766e"/>
+  <circle cx="439.5" cy="208" r="1.1" fill="#6b7280"/>
+  <circle cx="443.5" cy="208" r="1.1" fill="#6b7280"/>
+  <circle cx="447.5" cy="208" r="1.1" fill="#6b7280"/>
+  <text x="48" y="245" text-anchor="middle" font-size="13.5" fill="#6b7280">噪声</text>
+  <text x="240" y="245" text-anchor="middle" font-size="13.5" fill="#6b7280">64 latents</text>
+  <text x="432" y="245" text-anchor="middle" font-size="13.5" fill="#6b7280">新文本</text>
+  <rect x="291" y="48" width="80" height="188" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5"/>
+  <text x="331" y="147" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Decoder</text>
+</svg>

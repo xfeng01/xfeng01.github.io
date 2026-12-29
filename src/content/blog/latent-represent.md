@@ -14,6 +14,11 @@ tags:
 
 一个很自然的想法是：先把多个 tokens 压缩成更短的 continuous latent sequence，在这些 latents 上做 diffusion，再把它们 decode 回文本。看起来，这个想法似乎很有吸引力。语言本身就有高于 token 的结构，所以 diffusion 也许应该在一个更粗的粒度上进行。
 
+<figure>
+  <img src="/blog/latent-represent/pipeline-zh.svg" alt="上：1024 个 tokens 经 encoder 压缩成 64 个 latents，再由 decoder 还原成文本。下：diffusion 从噪声得到 64 个 latents，再由同一个 decoder 展开成新文本。" width="480" height="256" style="width:100%;max-width:600px">
+  <figcaption>示意图。上：<span class="c-a">重建</span>，encoder 把 1024 个 tokens 压缩成 64 个 latents，decoder 再把它们还原。下：<span class="c-b">生成</span>，diffusion 从噪声得到 64 个 latents，再交给同一个 decoder。每个小方阵代表 16 个 tokens。</figcaption>
+</figure>
+
 我一开始是这样想的。比如，把一个 $N=1024$ 的 token sequence 分成每块 16 个 tokens 的 blocks。encoder 把每个 block 压缩成一个 latent，最后得到 $K=64$ 个连续向量：
 
 $$
@@ -143,6 +148,11 @@ $$
 
 </div>
 </div>
+
+<figure>
+  <img src="/blog/latent-represent/reversal-zh.svg" alt="从 PCA-192 到 Learned-192，Oracle PPL 从 55.7 降到 30.8，Generated PPL 从 394 升到 3000 以上。" width="480" height="236" style="width:100%;max-width:600px">
+  <figcaption>从 PCA-192 换到 Learned-192，<span class="c-a">重建</span>变好，<span class="c-b">生成</span>却变差。两边的纵轴都从 0 开始，但刻度不同；箭头表示实际值在 3000 以上。</figcaption>
+</figure>
 
 这些 samples 并不是陷入了重复循环。实际上，它们的 token diversity 往往更高，repetition 反而更低。只是生成出来的文本成了 word salad：词都在，但拼在一起没有连贯的意思。
 

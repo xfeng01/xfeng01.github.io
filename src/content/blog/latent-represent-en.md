@@ -15,6 +15,11 @@ In my previous post, I asked whether tokens are really the right basic unit for 
 
 A natural alternative is to compress multiple tokens into a shorter sequence of continuous latents, run diffusion over those latents, and then decode them back into text. Conceptually, this sounds attractive: language has structure above the token level, so perhaps diffusion should operate on a coarser unit.
 
+<figure>
+  <img src="/blog/latent-represent/pipeline.svg" alt="Top: 1024 tokens go through an encoder into 64 latents, and a decoder turns them back into text. Bottom: diffusion turns noise into 64 latents, and the same decoder turns those into new text." width="480" height="256" style="width:100%;max-width:600px">
+  <figcaption>Schematic. Top: <span class="c-a">reconstruction</span>. The encoder compresses 1024 tokens into 64 latents, and the decoder turns them back into text. Bottom: <span class="c-b">generation</span>. Diffusion produces 64 latents from noise and hands them to the same decoder. Each small grid stands for 16 tokens.</figcaption>
+</figure>
+
 That was the idea I started with. For example, take a sequence of $N=1024$ tokens and divide it into blocks of 16 tokens. An encoder compresses each block into one latent, giving $K=64$ continuous vectors:
 
 $$
@@ -142,6 +147,11 @@ $$
 
 </div>
 </div>
+
+<figure>
+  <img src="/blog/latent-represent/reversal.svg" alt="From PCA-192 to Learned-192, oracle PPL falls from 55.7 to 30.8 while generated PPL rises from 394 to more than 3000." width="480" height="236" style="width:100%;max-width:600px">
+  <figcaption>Moving from PCA-192 to Learned-192 makes <span class="c-a">reconstruction</span> better and <span class="c-b">generation</span> worse. Both vertical axes start at 0 but use different scales; the arrow means the actual value is above 3000.</figcaption>
+</figure>
 
 The samples were not collapsing into repetitive loops. In fact, token diversity was often higher and repetition lower.
 They were simply word salad.
