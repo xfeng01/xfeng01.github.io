@@ -45,7 +45,7 @@ The central lesson is:
 
 <div class="claim claim-lead">
 
-<span class="c-rec">Reconstruction</span> is easy. <span class="c-gen">Diffusion</span> is not.
+<span class="c-a">Reconstruction</span> is easy. <span class="c-b">Diffusion</span> is not.
 
 </div>
 
@@ -97,7 +97,7 @@ A learned 192-dimensional bottleneck can still reconstruct almost perfectly. In 
 
 <div class="claim">
 
-So the <span class="c-rec">autoencoding</span> problem was not hard. The <span class="c-gen">diffusion</span> problem was.
+So the <span class="c-a">autoencoding</span> problem was not hard. The <span class="c-b">diffusion</span> problem was.
 
 </div>
 
@@ -110,13 +110,13 @@ The most important counterexample came from comparing two different 192-dimensio
 <div>
 <p class="block-label">PCA-192</p>
 
-A simple PCA projection of the original latent degraded <span class="c-rec">reconstruction</span>:
+A simple PCA projection of the original latent degraded <span class="c-a">reconstruction</span>:
 
 $$
 \text{Oracle PPL}\approx55.7,
 $$
 
-but diffusion <span class="c-gen">generation</span> improved substantially:
+but diffusion <span class="c-b">generation</span> improved substantially:
 
 $$
 \text{Generated PPL}\approx394.
@@ -127,14 +127,14 @@ $$
 <p class="block-label">Learned-192</p>
 
 Then I trained a learned 192-dimensional bottleneck.
-Its <span class="c-rec">reconstruction</span> improved dramatically:
+Its <span class="c-a">reconstruction</span> improved dramatically:
 
 $$
 55.7\rightarrow30.8.
 $$
 
 It was almost lossless.
-But its <span class="c-gen">generated text</span> became dramatically worse:
+But its <span class="c-b">generated text</span> became dramatically worse:
 
 $$
 394\rightarrow3000{+}.
@@ -150,7 +150,7 @@ This was the first very strong sign that
 
 <div class="claim">
 
-<span class="c-rec">reconstruction quality</span> is not a reliable proxy for <span class="c-gen">generative quality</span>.
+<span class="c-a">reconstruction quality</span> is not a reliable proxy for <span class="c-b">generative quality</span>.
 
 </div>
 
@@ -486,7 +486,7 @@ The important point is that ordinary reconstruction does not distinguish the two
 If a piece of lexical information lowers cross entropy, the encoder has an incentive to preserve it.
 
 <div class="compare">
-<div class="is-rec">
+<div class="is-a">
 <p class="block-label">Reconstruction latent</p>
 
 So a reconstruction latent answers something like:
@@ -494,7 +494,7 @@ So a reconstruction latent answers something like:
 **What exactly was this text?**
 
 </div>
-<div class="is-gen">
+<div class="is-b">
 <p class="block-label">Generative latent</p>
 
 But a generative latent may need to answer a different question:
@@ -578,7 +578,7 @@ It cannot encode the precise realization of $x_k$.
 It can only summarize information from the context that is useful for predicting what should come next. Conceptually:
 
 <div class="compare">
-<div class="is-rec">
+<div class="is-a">
 <p class="block-label">Compressed answer</p>
 
 $$
@@ -588,7 +588,7 @@ z_k
 $$
 
 </div>
-<div class="is-gen">
+<div class="is-b">
 <p class="block-label">Predictive state</p>
 
 $$
@@ -638,7 +638,7 @@ The more useful question now seems to be:
 
 <div class="claim claim-lead">
 
-What should a continuous language latent represent if its purpose is <span class="c-gen">generation</span> rather than <span class="c-rec">reconstruction</span>?
+What should a continuous language latent represent if its purpose is <span class="c-b">generation</span> rather than <span class="c-a">reconstruction</span>?
 
 </div>
 

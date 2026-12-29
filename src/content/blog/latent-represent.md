@@ -44,7 +44,7 @@ $$
 
 <div class="claim claim-lead">
 
-<span class="c-rec">Reconstruction</span> is easy. <span class="c-gen">Diffusion</span> is not.
+<span class="c-a">Reconstruction</span> is easy. <span class="c-b">Diffusion</span> is not.
 
 </div>
 
@@ -101,7 +101,7 @@ $$
 
 <div class="claim">
 
-所以，难的不是 <span class="c-rec">autoencoding</span>，而是 <span class="c-gen">diffusion</span>。
+所以，难的不是 <span class="c-a">autoencoding</span>，而是 <span class="c-b">diffusion</span>。
 
 </div>
 
@@ -113,13 +113,13 @@ $$
 <div>
 <p class="block-label">PCA-192</p>
 
-先对原始 latent 做一个简单的 PCA projection。<span class="c-rec">reconstruction</span> 变差了：
+先对原始 latent 做一个简单的 PCA projection。<span class="c-a">reconstruction</span> 变差了：
 
 $$
 \text{Oracle PPL}\approx55.7,
 $$
 
-但 diffusion <span class="c-gen">generation</span> 明显变好了：
+但 diffusion <span class="c-b">generation</span> 明显变好了：
 
 $$
 \text{Generated PPL}\approx394.
@@ -129,13 +129,13 @@ $$
 <div>
 <p class="block-label">Learned-192</p>
 
-之后，我训练了一个 learned 192-dimensional bottleneck。它的 <span class="c-rec">reconstruction</span> 大幅改善：
+之后，我训练了一个 learned 192-dimensional bottleneck。它的 <span class="c-a">reconstruction</span> 大幅改善：
 
 $$
 55.7\rightarrow30.8.
 $$
 
-这个表示几乎是无损的。但<span class="c-gen">生成文本</span>的质量却差了很多：
+这个表示几乎是无损的。但<span class="c-b">生成文本</span>的质量却差了很多：
 
 $$
 394\rightarrow3000{+}.
@@ -150,7 +150,7 @@ $$
 
 <div class="claim">
 
-<span class="c-rec">reconstruction quality</span> 不是 <span class="c-gen">generative quality</span> 的可靠 proxy。
+<span class="c-a">reconstruction quality</span> 不是 <span class="c-b">generative quality</span> 的可靠 proxy。
 
 </div>
 
@@ -462,14 +462,14 @@ z
 }_{\text{information mainly needed to reproduce this exact text}}.
 $$
 
-一部分信息是 generation 真正需要的 <span class="c-gen">semantic/predictive information</span>；另一部分信息，主要是为了精确复现这段特定文本而保留的 <span class="c-rec">lexical information</span>。
+一部分信息是 generation 真正需要的 <span class="c-b">semantic/predictive information</span>；另一部分信息，主要是为了精确复现这段特定文本而保留的 <span class="c-a">lexical information</span>。
 
 这里是一个概念性的分解，不一定意味着 latent space 里真的存在两个正交子空间。
 
 关键在于，普通的 reconstruction objective 不区分这两类信息。只要一条 lexical information 可以降低 cross entropy，encoder 就有动力把它保留下来。
 
 <div class="compare">
-<div class="is-rec">
+<div class="is-a">
 <p class="block-label">Reconstruction latent</p>
 
 所以，一个 reconstruction latent 回答的更像是：
@@ -477,7 +477,7 @@ $$
 **这段文本具体是什么？**
 
 </div>
-<div class="is-gen">
+<div class="is-b">
 <p class="block-label">Generative latent</p>
 
 但一个 generative latent，可能需要回答另一个问题：
@@ -557,7 +557,7 @@ $$
 因此，它不能编码 $x_k$ 最后具体会用什么措辞。它只能总结 context 里对预测接下来内容有用的信息。
 
 <div class="compare">
-<div class="is-rec">
+<div class="is-a">
 <p class="block-label">Compressed answer</p>
 
 从概念上看，$z_k$ 更像是：
@@ -569,7 +569,7 @@ z_k
 $$
 
 </div>
-<div class="is-gen">
+<div class="is-b">
 <p class="block-label">Predictive state</p>
 
 而 $s_k$ 更像是：
@@ -621,7 +621,7 @@ fixed-window predictive state 可能更容易建模，但又可能丢掉 long-ra
 
 <div class="claim claim-lead">
 
-如果一个 continuous language latent 的目的是 <span class="c-gen">generation</span>，而不是 <span class="c-rec">reconstruction</span>，它到底应该表示什么？
+如果一个 continuous language latent 的目的是 <span class="c-b">generation</span>，而不是 <span class="c-a">reconstruction</span>，它到底应该表示什么？
 
 </div>
 

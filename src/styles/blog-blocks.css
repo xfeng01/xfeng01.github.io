@@ -2,7 +2,7 @@
  * 文章正文里的三种强调块，加上普通引用块，各管一种角色：
  *
  *   .claim            结论。加 .claim-lead 是同一角色的大号版，留给全文的核心论点和关键公式
- *   .compare          两件事并排对比。子元素加 .is-rec / .is-gen 时带概念色
+ *   .compare          两件事并排对比。子元素加 .is-a / .is-b 时带概念色
  *   .example          例子。例句本身用 <samp> 包起来
  *   blockquote        其余的：别人的话、提出的问题、后来被推翻的想法
  *
@@ -11,23 +11,24 @@
  */
 
 .blog-content {
-  /* 概念色：reconstruction 一侧和 generation 一侧。避开蓝色，免得和链接混淆。
+  /* 概念色：给一篇文章里最核心的一对概念用。a 是旧的或被质疑的一侧，b 是主张的一侧，
+     比如 reconstruction / generation、discrete / continuous。避开蓝色，免得和链接混淆。
      公式里用 \textcolor 写的是同样的色值，改这里时要一起改。 */
-  --c-rec: #9a5b13;
-  --c-gen: #0f766e;
+  --c-a: #9a5b13;
+  --c-b: #0f766e;
 }
 
-.blog-content .c-rec,
-.blog-content .c-gen {
+.blog-content .c-a,
+.blog-content .c-b {
   font-weight: 600;
 }
 
-.blog-content .c-rec {
-  color: var(--c-rec);
+.blog-content .c-a {
+  color: var(--c-a);
 }
 
-.blog-content .c-gen {
-  color: var(--c-gen);
+.blog-content .c-b {
+  color: var(--c-b);
 }
 
 /* 结论 */
@@ -82,14 +83,14 @@
   padding: 0.75rem 1rem;
 }
 
-.blog-content .compare > .is-rec {
+.blog-content .compare > .is-a {
   background-color: #fbf6ee;
-  border-top-color: var(--c-rec);
+  border-top-color: var(--c-a);
 }
 
-.blog-content .compare > .is-gen {
+.blog-content .compare > .is-b {
   background-color: #eff7f5;
-  border-top-color: var(--c-gen);
+  border-top-color: var(--c-b);
 }
 
 .blog-content .compare p {
@@ -100,6 +101,16 @@
 
 .blog-content .compare > div > :last-child {
   margin-bottom: 0;
+}
+
+/* 两张卡片段数不同时，段数少的那张让最后一段跨完剩下的行，
+   否则它会把另一张卡片对应那一行撑高，中间多出一块空白。 */
+.blog-content .compare > div > :nth-child(2):last-child {
+  grid-row: 2 / -1;
+}
+
+.blog-content .compare > div > :nth-child(3):last-child {
+  grid-row: 3 / -1;
 }
 
 .blog-content .compare .katex-display {
@@ -140,6 +151,7 @@
   margin-bottom: 0;
 }
 
+.blog-content .compare samp,
 .blog-content .example samp {
   color: #111827;
   font-family: inherit;
@@ -157,10 +169,10 @@
   margin-bottom: 0.5rem;
 }
 
-.blog-content .compare > .is-rec .block-label {
-  color: var(--c-rec);
+.blog-content .compare > .is-a .block-label {
+  color: var(--c-a);
 }
 
-.blog-content .compare > .is-gen .block-label {
-  color: var(--c-gen);
+.blog-content .compare > .is-b .block-label {
+  color: var(--c-b);
 }
